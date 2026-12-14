@@ -3,7 +3,7 @@
 from datetime import date, datetime, timedelta
 
 import mysql.connector
-from flask import Flask, abort, redirect, render_template, request, session, url_for
+from flask import Flask, redirect, render_template, request, session, url_for
 from flask_session import Session
 
 import db
@@ -872,7 +872,8 @@ def trainer_certifications(trainer_id):
     trainer = db.query_one("SELECT trainer_id, first_name, last_name, removal_date FROM Trainers "
                            "WHERE trainer_id = %s", (trainer_id,))
     if trainer is None:
-        abort(404)
+        # מאמן שלא קיים: חוזרים לרשימת המאמנים עם הודעה
+        return redirect(url_for("manager_trainers", message="המאמן לא נמצא."))
     current = [c["type_name"] for c in
                db.query("SELECT type_name FROM Certifications WHERE trainer_id = %s", (trainer_id,))]
 
@@ -985,7 +986,8 @@ def edit_special_type(type_name):
     special = db.query_one("SELECT type_name, difficulty, max_participants, registration_price "
                            "FROM SpecialTypes WHERE type_name = %s", (type_name,))
     if special is None:
-        abort(404)
+        # סוג שלא קיים: חוזרים לרשימת הסוגים עם הודעה
+        return redirect(url_for("manager_special_types", message="סוג האימון לא נמצא."))
 
     error = None
     if request.method == "POST":
