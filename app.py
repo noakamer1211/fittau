@@ -302,6 +302,327 @@ def sign_health_declaration():
 
 
 # ---------------------------------------------------------------
+# כלים משותפים לאימונים: שעות, ימים, חלון ההרשמה
+# ---------------------------------------------------------------
+
+DAY_NAMES = ["", "ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"]  # 1 = ראשון
+REGULAR_MAX_PARTICIPANTS = 20   # אימון רגיל: עד 20 משתתפים
+WEEKLY_REGULAR_LIMIT = 3        # עד 3 הרשמות פעילות לאימונים רגילים בשבוע
+MONTHLY_FREE_SPECIALS = 2       # 2 הרשמות ללא תשלום לאימונים מיוחדים בכל חודש
+REGISTRATION_WINDOW = timedelta(days=14)  # אפשר להירשם עד 14 × 24 שעות קדימה
+
+
+def time_to_text(start_time):
+    """MySQL מחזיר עמודת TIME כ-timedelta. הפונקציה הופכת אותה לטקסט כמו 07:00."""
+    total_minutes = int(start_time.total_seconds()) // 60
+    return f"{total_minutes // 60:02d}:{total_minutes % 60:02d}"
+
+
+def workout_start(workout):
+    """התאריך והשעה המדויקים שבהם האימון מתחיל (datetime)."""
+    return datetime.combine(workout["workout_date"], datetime.min.time()) + workout["start_time"]
+
+
+def add_display_fields(workout):
+    """מוסיף לשורת אימון שדות להצגה: שעה כטקסט, שם היום, תאריך, קיבולת, מקומות פנויים."""
+    workout["time_text"] = time_to_text(workout["start_time"])
+    workout["day_name"] = DAY_NAMES[workout["day_of_week"]]
+    workout["date_text"] = workout["workout_date"].strftime("%d.%m.%Y")
+    workout["date_iso"] = workout["workout_date"].isoformat()  # לשדות נסתרים בטופס
+    workout["is_special"] = workout["special_type_name"] is not None
+    # מיוחד: לפי הסוג. רגיל: 20 (המקסימום לא שמור בטבלה, כי הוא קבוע)
+    if workout["is_special"]:
+        workout["capacity"] = workout["max_participants"]
+    else:
+        workout["capacity"] = REGULAR_MAX_PARTICIPANTS
+    workout["free_places"] = workout["capacity"] - workout["taken"]
+    return workout
+
+
+# שאילתת בסיס לאימונים: פרטי האימון, המאמן, הסוג המיוחד (אם יש) ומספר ההרשמות הפעילות.
+# LEFT JOIN כי באימון רגיל אין סוג מיוחד, ובאימון בלי נרשמים אין הרשמות.
+WORKOUTS_SQL = """
+    SELECT w.day_of_week, w.start_time, w.workout_date, w.special_type_name,
+           t.first_name AS trainer_first_name, t.last_name AS trainer_last_name,
+           st.difficulty, st.max_participants, st.registration_price,
+           COUNT(r.trainee_id) AS taken
+    FROM Workouts AS w
+    JOIN Trainers AS t ON w.trainer_id = t.trainer_id
+    LEFT JOIN SpecialTypes AS st ON w.special_type_name = st.type_name
+    LEFT JOIN Registrations AS r
+           ON r.day_of_week = w.day_of_week AND r.start_time = w.start_time
+          AND r.workout_date = w.workout_date AND r.status = 'active'
+    {where}
+    GROUP BY w.day_of_week, w.start_time, w.workout_date, w.special_type_name,
+             t.first_name, t.last_name, st.difficulty, st.max_participants,
+             st.registration_price
+    ORDER BY w.workout_date, w.start_time
+"""
+
+
+def get_workout(day_of_week, start_time, workout_date):
+    """מחזיר אימון אחד לפי המפתח שלו (יום, שעה, תאריך), או None אם אין כזה."""
+    sql = WORKOUTS_SQL.format(
+        where="WHERE w.day_of_week = %s AND w.start_time = %s AND w.workout_date = %s")
+    workout = db.query_one(sql, (day_of_week, start_time, workout_date))
+    if workout is None:
+        return None
+    return add_display_fields(workout)
+
+
+def read_workout_from_form():
+    """קורא את 3 שדות המפתח של האימון מהטופס ומחזיר את האימון (או None)."""
+    try:
+        day_of_week = int(request.form.get("day_of_week", ""))
+        workout_date = date.fromisoformat(request.form.get("workout_date", ""))
+    except ValueError:
+        return None
+    start_time = request.form.get("start_time", "")
+    return get_workout(day_of_week, start_time, workout_date)
+
+
+def week_range(day):
+    """השבוע (ראשון עד שבת) שהיום day נמצא בו. weekday() של Python: שני = 0 ... ראשון = 6."""
+    days_since_sunday = (day.weekday() + 1) % 7
+    sunday = day - timedelta(days=days_since_sunday)
+    return sunday, sunday + timedelta(days=6)
+
+
+def month_range(day):
+    """היום הראשון והאחרון בחודש הקלנדרי של day."""
+    last_day = calendar.monthrange(day.year, day.month)[1]
+    return day.replace(day=1), day.replace(day=last_day)
+
+
+def count_free_specials(trainee_id, workout_date):
+    """כמה הרשמות פעילות ללא תשלום לאימונים מיוחדים יש למתאמן בחודש של workout_date."""
+    first_day, last_day = month_range(workout_date)
+    row = db.query_one(
+        """SELECT COUNT(*) AS amount
+           FROM Registrations AS r
+           JOIN Workouts AS w
+             ON r.day_of_week = w.day_of_week AND r.start_time = w.start_time
+            AND r.workout_date = w.workout_date
+           WHERE r.trainee_id = %s AND r.status = 'active' AND r.amount_paid = 0
+             AND w.special_type_name IS NOT NULL
+             AND r.workout_date BETWEEN %s AND %s""",
+        (trainee_id, first_day, last_day))
+    return row["amount"]
+
+
+def check_registration_rules(trainee_id, workout):
+    """בודק את כל כללי ההרשמה לאימון.
+    מחזיר (שגיאה, מחיר): אם יש שגיאה - המחיר לא רלוונטי.
+    מחיר 0 = הרשמה ללא תשלום."""
+    now = datetime.now()
+
+    # 1. מנוי בתוקף ברגע ההרשמה (תקופה פעילה + הצהרת בריאות)
+    if not has_valid_subscription(trainee_id):
+        return "אפשר להירשם לאימונים רק עם מנוי בתוקף והצהרת בריאות חתומה.", None
+
+    # 2. האימון עוד לא התחיל, והוא בתוך חלון 14 הימים
+    start = workout_start(workout)
+    if start <= now:
+        return "האימון כבר התחיל, ואי אפשר להירשם אליו.", None
+    if start > now + REGISTRATION_WINDOW:
+        return "אפשר להירשם רק לאימונים ב-14 הימים הקרובים.", None
+
+    # 3. לא נרשם כבר (גם הרשמה שבוטלה חוסמת הרשמה מחדש)
+    existing = db.query_one(
+        """SELECT status FROM Registrations
+           WHERE trainee_id = %s AND day_of_week = %s AND start_time = %s AND workout_date = %s""",
+        (trainee_id, workout["day_of_week"], workout["start_time"], workout["workout_date"]))
+    if existing and existing["status"] == "active":
+        return "כבר נרשמת לאימון הזה.", None
+    if existing:
+        return "ביטלת את ההרשמה לאימון הזה, ואי אפשר להירשם אליו שוב.", None
+
+    # 4. יש מקום פנוי
+    if workout["free_places"] <= 0:
+        return "האימון מלא.", None
+
+    if not workout["is_special"]:
+        # 5. אימון רגיל: עד 3 הרשמות פעילות בשבוע של האימון (גם לאימונים שכבר היו)
+        sunday, saturday = week_range(workout["workout_date"])
+        row = db.query_one(
+            """SELECT COUNT(*) AS amount
+               FROM Registrations AS r
+               JOIN Workouts AS w
+                 ON r.day_of_week = w.day_of_week AND r.start_time = w.start_time
+                AND r.workout_date = w.workout_date
+               WHERE r.trainee_id = %s AND r.status = 'active'
+                 AND w.special_type_name IS NULL
+                 AND r.workout_date BETWEEN %s AND %s""",
+            (trainee_id, sunday, saturday))
+        if row["amount"] >= WEEKLY_REGULAR_LIMIT:
+            return (f"כבר יש לך {WEEKLY_REGULAR_LIMIT} הרשמות לאימונים רגילים בשבוע הזה "
+                    f"({sunday.strftime('%d.%m')} עד {saturday.strftime('%d.%m')}).", None)
+        return None, 0
+
+    # 6. אימון מיוחד: חינם אם יש פחות מ-2 הרשמות חינם פעילות בחודש של האימון
+    if count_free_specials(trainee_id, workout["workout_date"]) < MONTHLY_FREE_SPECIALS:
+        return None, 0
+    return None, workout["registration_price"]
+
+
+# ---------------------------------------------------------------
+# ממשק מתאמן: לוח אימונים, הרשמה, האימונים שלי וביטול
+# ---------------------------------------------------------------
+
+@app.route("/schedule")
+def schedule():
+    if session.get("role") != "trainee":
+        return redirect(url_for("login"))
+    trainee_id = session["user_id"]
+
+    # בלי מנוי בתוקף לא רואים את הלוח (אבל אפשר להיכנס ל"האימונים שלי")
+    if not has_valid_subscription(trainee_id):
+        return render_template("trainee_schedule.html", has_subscription=False, days=[],
+                               error=request.args.get("error"))
+
+    now = datetime.now()
+    today = now.date()
+    last_day = (now + REGISTRATION_WINDOW).date()
+    sql = WORKOUTS_SQL.format(where="WHERE w.workout_date BETWEEN %s AND %s")
+    rows = db.query(sql, (today, last_day))
+
+    # ההרשמות של המתאמן באותם ימים, כדי להראות ליד כל אימון אם כבר נרשם
+    my_rows = db.query(
+        """SELECT day_of_week, start_time, workout_date, status FROM Registrations
+           WHERE trainee_id = %s AND workout_date BETWEEN %s AND %s""",
+        (trainee_id, today, last_day))
+    my_status = {}
+    for r in my_rows:
+        my_status[(r["workout_date"], r["start_time"])] = r["status"]
+
+    # מקבצים את האימונים לפי תאריך, ומשאירים רק אימונים שבחלון: מעכשיו ועד 14×24 שעות
+    days = []
+    for workout in rows:
+        start = workout_start(workout)
+        if start <= now or start > now + REGISTRATION_WINDOW:
+            continue
+        add_display_fields(workout)
+        workout["my_status"] = my_status.get((workout["workout_date"], workout["start_time"]))
+        if not days or days[-1]["date"] != workout["workout_date"]:
+            days.append({"date": workout["workout_date"], "date_text": workout["date_text"],
+                         "day_name": workout["day_name"], "workouts": []})
+        days[-1]["workouts"].append(workout)
+
+    free_left = MONTHLY_FREE_SPECIALS - count_free_specials(trainee_id, today)
+    return render_template("trainee_schedule.html", has_subscription=True, days=days,
+                           free_left=max(free_left, 0),
+                           message=request.args.get("message"),
+                           error=request.args.get("error"))
+
+
+@app.route("/schedule/register", methods=["POST"])
+def register_workout():
+    if session.get("role") != "trainee":
+        return redirect(url_for("login"))
+    trainee_id = session["user_id"]
+
+    workout = read_workout_from_form()
+    if workout is None:
+        return redirect(url_for("schedule", error="האימון לא נמצא."))
+
+    error, price = check_registration_rules(trainee_id, workout)
+    if error:
+        return redirect(url_for("schedule", error=error))
+
+    # אימון מיוחד בתשלום: קודם מציגים את המחיר ומבקשים אישור תשלום
+    if price > 0 and request.form.get("confirm_payment") != "yes":
+        return render_template("trainee_confirm.html", action="register",
+                               workout=workout, price=price)
+
+    try:
+        db.insert(
+            """INSERT INTO Registrations
+                   (trainee_id, day_of_week, start_time, workout_date, status, amount_paid)
+               VALUES (%s, %s, %s, %s, 'active', %s)""",
+            (trainee_id, workout["day_of_week"], workout["start_time"],
+             workout["workout_date"], price))
+    except mysql.connector.IntegrityError:
+        # לחיצה כפולה: ההרשמה הראשונה כבר נשמרה
+        return redirect(url_for("my_workouts", message="ההרשמה כבר נקלטה."))
+
+    if price > 0:
+        message = f"נרשמת לאימון ושילמת {price} ₪."
+    else:
+        message = "נרשמת לאימון בהצלחה!"
+    return redirect(url_for("my_workouts", message=message))
+
+
+@app.route("/my-workouts")
+def my_workouts():
+    if session.get("role") != "trainee":
+        return redirect(url_for("login"))
+    rows = db.query(
+        """SELECT r.day_of_week, r.start_time, r.workout_date, r.status, r.amount_paid,
+                  w.special_type_name, t.first_name AS trainer_first_name,
+                  t.last_name AS trainer_last_name
+           FROM Registrations AS r
+           JOIN Workouts AS w
+             ON r.day_of_week = w.day_of_week AND r.start_time = w.start_time
+            AND r.workout_date = w.workout_date
+           JOIN Trainers AS t ON w.trainer_id = t.trainer_id
+           WHERE r.trainee_id = %s
+           ORDER BY r.workout_date, r.start_time""",
+        (session["user_id"],))
+
+    # מחלקים ל-3 רשימות: אימונים קרובים (אפשר לבטל), אימונים שעברו, והרשמות שבוטלו
+    now = datetime.now()
+    upcoming, past, cancelled = [], [], []
+    for r in rows:
+        r["time_text"] = time_to_text(r["start_time"])
+        r["day_name"] = DAY_NAMES[r["day_of_week"]]
+        r["date_text"] = r["workout_date"].strftime("%d.%m.%Y")
+        r["date_iso"] = r["workout_date"].isoformat()
+        if r["status"] == "cancelled":
+            cancelled.append(r)
+        elif workout_start(r) > now:
+            upcoming.append(r)
+        else:
+            past.append(r)
+    past.reverse()  # האימון האחרון שהיה מופיע ראשון
+    return render_template("trainee_workouts.html", upcoming=upcoming, past=past,
+                           cancelled=cancelled,
+                           message=request.args.get("message"),
+                           error=request.args.get("error"))
+
+
+@app.route("/my-workouts/cancel", methods=["POST"])
+def cancel_workout():
+    if session.get("role") != "trainee":
+        return redirect(url_for("login"))
+    trainee_id = session["user_id"]
+
+    workout = read_workout_from_form()
+    if workout is None:
+        return redirect(url_for("my_workouts", error="האימון לא נמצא."))
+
+    registration = db.query_one(
+        """SELECT status, amount_paid FROM Registrations
+           WHERE trainee_id = %s AND day_of_week = %s AND start_time = %s AND workout_date = %s""",
+        (trainee_id, workout["day_of_week"], workout["start_time"], workout["workout_date"]))
+    if registration is None or registration["status"] != "active":
+        return redirect(url_for("my_workouts", error="אין לך הרשמה פעילה לאימון הזה."))
+    if workout_start(workout) <= datetime.now():
+        return redirect(url_for("my_workouts", error="אי אפשר לבטל אימון שכבר התחיל."))
+
+    # ביטול מבקש אישור לפני שהוא מתבצע (בלי JavaScript: עמוד אישור נפרד)
+    if request.form.get("confirm_cancel") != "yes":
+        return render_template("trainee_confirm.html", action="cancel", workout=workout,
+                               price=registration["amount_paid"])
+
+    # ביטול לא מוחק את השורה, רק משנה סטטוס (כדי לשמור היסטוריה ולמנוע הרשמה מחדש)
+    db.execute(
+        """UPDATE Registrations SET status = 'cancelled'
+           WHERE trainee_id = %s AND day_of_week = %s AND start_time = %s AND workout_date = %s""",
+        (trainee_id, workout["day_of_week"], workout["start_time"], workout["workout_date"]))
+    return redirect(url_for("my_workouts", message="ההרשמה בוטלה."))
+
+
+# ---------------------------------------------------------------
 # שגיאות
 # ---------------------------------------------------------------
 

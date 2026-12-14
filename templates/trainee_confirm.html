@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}אישור - FITTAU{% endblock %}
+{% block content %}
+    {# עמוד אישור לפני פעולה: תשלום על אימון מיוחד, או ביטול הרשמה #}
+    <div class="card">
+        {% if action == 'register' %}
+            <h1>אישור תשלום</h1>
+            <p>ניצלת את 2 ההרשמות ללא תשלום לאימונים מיוחדים בחודש הזה.</p>
+            <p>ההרשמה ל-<strong>{{ workout.special_type_name }}</strong>
+               ביום {{ workout.day_name }}, {{ workout.date_text }} בשעה {{ workout.time_text }}
+               עולה <strong>{{ price }} ₪</strong>. התשלום לא מוחזר בביטול.</p>
+            <form method="post" action="{{ url_for('register_workout') }}">
+        {% else %}
+            <h1>ביטול הרשמה</h1>
+            <p>לבטל את ההרשמה לאימון ביום {{ workout.day_name }}, {{ workout.date_text }} בשעה {{ workout.time_text }}?</p>
+            <p class="warning">אחרי ביטול אי אפשר להירשם שוב לאותו אימון.
+               {% if price > 0 %}הסכום ששולם ({{ price }} ₪) לא מוחזר.{% endif %}</p>
+            <form method="post" action="{{ url_for('cancel_workout') }}">
+        {% endif %}
+                <input type="hidden" name="day_of_week" value="{{ workout.day_of_week }}">
+                <input type="hidden" name="start_time" value="{{ workout.time_text }}">
+                <input type="hidden" name="workout_date" value="{{ workout.date_iso }}">
+                {% if action == 'register' %}
+                    <input type="hidden" name="confirm_payment" value="yes">
+                    <button>אישור ותשלום</button>
+                {% else %}
+                    <input type="hidden" name="confirm_cancel" value="yes">
+                    <button>כן, לבטל</button>
+                {% endif %}
+            </form>
+        <p><a href="{{ url_for('schedule') }}">חזרה ללוח האימונים</a></p>
+    </div>
+{% endblock %}

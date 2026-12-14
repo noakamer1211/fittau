@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}האימונים שלי - FITTAU{% endblock %}
+{% block content %}
+    <h1>האימונים שלי</h1>
+    {% if message %}<p class="success">{{ message }}</p>{% endif %}
+    {% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+    {# --- אימונים קרובים: אפשר לבטל עד שהאימון מתחיל --- #}
+    <div class="card wide">
+        <h2>אימונים קרובים</h2>
+        <table>
+            <tr><th>תאריך</th><th>שעה</th><th>אימון</th><th>מאמן</th><th>שולם</th><th></th></tr>
+            {% for r in upcoming %}
+            <tr>
+                <td>יום {{ r.day_name }}, {{ r.date_text }}</td>
+                <td>{{ r.time_text }}</td>
+                <td>{% if r.special_type_name %}מיוחד: {{ r.special_type_name }}{% else %}אימון רגיל{% endif %}</td>
+                <td>{{ r.trainer_first_name }} {{ r.trainer_last_name }}</td>
+                <td>{% if r.amount_paid > 0 %}{{ r.amount_paid }} ₪{% else %}ללא תשלום{% endif %}</td>
+                <td>
+                    <form method="post" action="{{ url_for('cancel_workout') }}">
+                        <input type="hidden" name="day_of_week" value="{{ r.day_of_week }}">
+                        <input type="hidden" name="start_time" value="{{ r.time_text }}">
+                        <input type="hidden" name="workout_date" value="{{ r.date_iso }}">
+                        <button>ביטול</button>
+                    </form>
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6">עוד לא נרשמת לאימונים קרובים. <a href="{{ url_for('schedule') }}">ללוח האימונים</a></td></tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    {# --- אימונים שהתקיימו --- #}
+    <div class="card wide">
+        <h2>אימונים שהיו</h2>
+        <table>
+            <tr><th>תאריך</th><th>שעה</th><th>אימון</th><th>מאמן</th></tr>
+            {% for r in past %}
+            <tr>
+                <td>יום {{ r.day_name }}, {{ r.date_text }}</td>
+                <td>{{ r.time_text }}</td>
+                <td>{% if r.special_type_name %}מיוחד: {{ r.special_type_name }}{% else %}אימון רגיל{% endif %}</td>
+                <td>{{ r.trainer_first_name }} {{ r.trainer_last_name }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4">אין עדיין אימונים שהתקיימו.</td></tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    {# --- הרשמות שבוטלו --- #}
+    {% if cancelled %}
+    <div class="card wide">
+        <h2>הרשמות שבוטלו</h2>
+        <table>
+            <tr><th>תאריך</th><th>שעה</th><th>אימון</th></tr>
+            {% for r in cancelled %}
+            <tr>
+                <td>יום {{ r.day_name }}, {{ r.date_text }}</td>
+                <td>{{ r.time_text }}</td>
+                <td>{% if r.special_type_name %}מיוחד: {{ r.special_type_name }}{% else %}אימון רגיל{% endif %}</td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+    {% endif %}
+{% endblock %}
