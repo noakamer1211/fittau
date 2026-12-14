@@ -604,7 +604,7 @@ td button {
     text-transform: uppercase;
     letter-spacing: -1px;
     color: var(--text-inverse);
-    margin: 0 0 var(--s-6);
+    margin: 0;
 }
 
 /* כפתור משני על רקע שחור: מסגרת ולבן */
