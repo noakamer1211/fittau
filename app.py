@@ -573,6 +573,13 @@ def register_workout():
 def my_workouts():
     if session.get("role") != "trainee":
         return redirect(url_for("login"))
+
+    # לפי המטלה, פעולות הקשורות לאימונים (כולל צפייה בהרשמות) רק עם מנוי בתוקף
+    status = get_subscription_status(session["user_id"])
+    if not status["is_valid"]:
+        return render_template("trainee_workouts.html", has_subscription=False,
+                               status=status, upcoming=[], past=[], cancelled=[])
+
     rows = db.query(
         """SELECT r.day_of_week, r.start_time, r.workout_date, r.status, r.amount_paid,
                   w.special_type_name, t.first_name AS trainer_first_name,
@@ -602,7 +609,7 @@ def my_workouts():
         else:
             past.append(r)
     past.reverse()  # האימון האחרון שהיה מופיע ראשון
-    return render_template("trainee_workouts.html", upcoming=upcoming, past=past,
+    return render_template("trainee_workouts.html", has_subscription=True, upcoming=upcoming, past=past,
                            cancelled=cancelled,
                            message=request.args.get("message"),
                            error=request.args.get("error"))
@@ -613,6 +620,10 @@ def cancel_workout():
     if session.get("role") != "trainee":
         return redirect(url_for("login"))
     trainee_id = session["user_id"]
+
+    # ביטול הרשמה הוא פעולה הקשורה לאימונים, ולכן דורש מנוי בתוקף
+    if not has_valid_subscription(trainee_id):
+        return redirect(url_for("my_workouts"))
 
     workout = read_workout_from_form()
     if workout is None:

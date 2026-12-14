@@ -5,6 +5,23 @@
     {% if message %}<p class="success">{{ message }}</p>{% endif %}
     {% if error %}<p class="error">{{ error }}</p>{% endif %}
 
+    {% if not has_subscription %}
+        {# לפי המטלה, צפייה בהרשמות וביטול דורשים מנוי בתוקף #}
+        <p class="warning">כדי לראות את האימונים שלך ולבטל הרשמות צריך מנוי בתוקף. מה חסר לך:</p>
+        <ul>
+            {% if not status.is_approved %}
+            <li>הרישום שלך עוד לא אושר ע"י מנהל. אחרי האישור תוכל/י לרכוש מנוי.</li>
+            {% endif %}
+            {% if not status.health_signed %}
+            <li>לא חתמת על הצהרת בריאות. <a href="{{ url_for('subscription') }}">לחתימה במסך המנוי</a></li>
+            {% endif %}
+            {% if not status.current %}
+            <li>אין לך מנוי פעיל להיום.
+                {% if status.is_approved %}<a href="{{ url_for('subscription') }}">לרכישת מנוי</a>{% endif %}</li>
+            {% endif %}
+        </ul>
+    {% else %}
+
     {# --- אימונים קרובים: אפשר לבטל עד שהאימון מתחיל --- #}
     <div class="card wide">
         <h2>אימונים קרובים</h2>
@@ -65,5 +82,6 @@
             {% endfor %}
         </table>
     </div>
+    {% endif %}
     {% endif %}
 {% endblock %}
