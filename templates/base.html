@@ -7,7 +7,17 @@
 </head>
 <body>
     <header>
-        <img src="{{ url_for('static', filename='logo.png') }}" alt="FITTAU" class="logo">
+        <a href="{{ url_for('homepage') }}">
+            <img src="{{ url_for('static', filename='logo.png') }}" alt="FITTAU" class="logo">
+        </a>
+        {# תפריט: מוצג רק למשתמש מחובר, ותלוי בתפקיד שלו #}
+        {% if session.get('user_id') %}
+        <nav>
+            <span class="hello">שלום, {{ session['first_name'] }}</span>
+            <a href="{{ url_for('homepage') }}">דף הבית</a>
+            <a href="{{ url_for('logout') }}">התנתקות</a>
+        </nav>
+        {% endif %}
     </header>
     <main>
         {% block content %}{% endblock %}

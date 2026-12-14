@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}התחברות - FITTAU{% endblock %}
+{% block content %}
+    <div class="card narrow">
+        <h1>התחברות</h1>
+        {% if message %}<p class="success">{{ message }}</p>{% endif %}
+        {% if error %}<p class="error">{{ error }}</p>{% endif %}
+        <form method="post">
+            <label>דוא"ל
+                <input type="email" name="email" value="{{ email or '' }}" required>
+            </label>
+            <label>סיסמה
+                <input type="password" name="password" required>
+            </label>
+            <button>התחברות</button>
+        </form>
+        <p>עוד לא רשומים? <a href="{{ url_for('register') }}">להרשמה</a></p>
+    </div>
+{% endblock %}

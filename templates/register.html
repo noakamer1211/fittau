@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}הרשמה - FITTAU{% endblock %}
+{% block content %}
+    <div class="card">
+        <h1>הרשמה למתאמן חדש</h1>
+        {% if error %}<p class="error">{{ error }}</p>{% endif %}
+        {# value=... ממלא מחדש את מה שהמשתמש הקליד, כדי שלא יצטרך להקליד שוב אחרי שגיאה #}
+        <form method="post">
+            <h2>פרטים אישיים</h2>
+            <label>תעודת זהות (9 ספרות)
+                <input type="text" name="trainee_id" value="{{ form.trainee_id or '' }}" maxlength="9" required>
+            </label>
+            <label>שם פרטי
+                <input type="text" name="first_name" value="{{ form.first_name or '' }}" maxlength="30" required>
+            </label>
+            <label>שם משפחה
+                <input type="text" name="last_name" value="{{ form.last_name or '' }}" maxlength="30" required>
+            </label>
+            <label>טלפון
+                <input type="tel" name="phone" value="{{ form.phone or '' }}" maxlength="15" required>
+            </label>
+            <label>תאריך לידה
+                <input type="date" name="birth_date" value="{{ form.birth_date or '' }}" required>
+            </label>
+
+            <h2>כתובת</h2>
+            <label>עיר
+                <input type="text" name="city" value="{{ form.city or '' }}" maxlength="30" required>
+            </label>
+            <label>רחוב
+                <input type="text" name="street" value="{{ form.street or '' }}" maxlength="50" required>
+            </label>
+            <label>מספר בית
+                <input type="text" name="house_number" value="{{ form.house_number or '' }}" maxlength="10" required>
+            </label>
+
+            <h2>פרטי התחברות</h2>
+            <label>דוא"ל
+                <input type="email" name="email" value="{{ form.email or '' }}" maxlength="100" required>
+            </label>
+            <label>סיסמה (6 תווים לפחות)
+                <input type="password" name="password" minlength="6" required>
+            </label>
+
+            <h2>הצהרת בריאות</h2>
+            <label class="checkbox">
+                <input type="checkbox" name="health_declaration" {% if health_signed %}checked{% endif %}>
+                אני מצהיר/ה שמצב בריאותי מאפשר לי להתאמן. (אפשר לחתום גם מאוחר יותר)
+            </label>
+
+            <button>הרשמה</button>
+        </form>
+        <p>כבר רשומים? <a href="{{ url_for('login') }}">להתחברות</a></p>
+    </div>
+{% endblock %}

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}דף הבית - FITTAU{% endblock %}
+{% block content %}
+    <h1>שלום, {{ session['first_name'] }}!</h1>
+    {% if not is_approved %}
+        <p class="warning">הרישום שלך ממתין לאישור מנהל. אחרי האישור תוכל/י לרכוש מנוי ולהירשם לאימונים.</p>
+    {% else %}
+        <p>כאן יופיעו בהמשך: המנוי שלך, לוח האימונים וההרשמות שלך.</p>
+    {% endif %}
+{% endblock %}
