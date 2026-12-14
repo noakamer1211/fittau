@@ -45,14 +45,16 @@ mysql -h "$DB_HOST" -u "$DB_ADMIN" -p"$DB_PASS" --ssl --default-character-set=ut
 mysql -h "$DB_HOST" -u "$DB_ADMIN" -p"$DB_PASS" --ssl --default-character-set=utf8mb4 "$DB_NAME" < sql/data.sql
 mysql -h "$DB_HOST" -u "$DB_ADMIN" -p"$DB_PASS" --ssl "$DB_NAME" -e "SHOW TABLES;"
 
-echo ">> Web app (free F1) + deploy code"
-az webapp up -g "$RG" -n "$APP_NAME" -l "$LOCATION" --runtime "PYTHON:3.12" --sku F1 -o none
+echo ">> Web app: create, configure, then deploy code"
+PLAN="fittau-plan"
+az appservice plan create -g "$RG" -n "$PLAN" -l "$LOCATION" --is-linux --sku "${SKU:-F1}" -o none
+az webapp create -g "$RG" -p "$PLAN" -n "$APP_NAME" --runtime "PYTHON:3.12" -o none
 az webapp config appsettings set -g "$RG" -n "$APP_NAME" -o none --settings \
   DB_HOST="$DB_HOST" DB_USER="$DB_ADMIN" DB_PASSWORD="$DB_PASS" DB_NAME="$DB_NAME" \
   TZ="Asia/Jerusalem" SCM_DO_BUILD_DURING_DEPLOYMENT=true
 az webapp config set -g "$RG" -n "$APP_NAME" -o none \
   --startup-file "gunicorn --bind=0.0.0.0 --timeout 600 app:app"
-az webapp restart -g "$RG" -n "$APP_NAME"
+az webapp up -g "$RG" -n "$APP_NAME" -p "$PLAN" -l "$LOCATION" --runtime "PYTHON:3.12" -o none
 
 echo
 echo "DONE. Site: https://$APP_NAME.azurewebsites.net"
