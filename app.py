@@ -1,6 +1,5 @@
 # app.py - הקובץ הראשי של אתר FITTAU (Flask).
 # כאן מוגדרים כל הדפים (routes) של האתר.
-import calendar
 from datetime import date, datetime, timedelta
 
 import mysql.connector
@@ -43,7 +42,8 @@ def homepage():
     # מתאמן: דף אחד עם כל החלקים (לוח אימונים, האימונים שלי, המנוי שלי).
     # section אומר באיזה חלק להציג את ההודעה שהגיעה אחרי פעולה
     return trainee_home(session["user_id"], request.args.get("section"),
-                        request.args.get("message"), request.args.get("error"))
+                        request.args.get("message"), request.args.get("error"),
+                        request.args.get("week", "0"))
 
 
 def landing():
@@ -177,13 +177,22 @@ def check_registration(form):
 # מנוי: חישוב תקופות, סטטוס, רכישה והצהרת בריאות
 # ---------------------------------------------------------------
 
+def days_in_month(year, month):
+    """כמה ימים יש בחודש: היום הראשון של החודש הבא פחות יום אחד (רק עם datetime)."""
+    if month == 12:
+        first_of_next = date(year + 1, 1, 1)
+    else:
+        first_of_next = date(year, month + 1, 1)
+    return (first_of_next - timedelta(days=1)).day
+
+
 def add_months(start, months):
     """מחזיר את התאריך שנמצא months חודשים אחרי start (למשל 15.01 + 1 = 15.02).
     אם אין יום כזה בחודש (למשל 31.01 + 1), לוקחים את היום האחרון בחודש."""
     month_index = start.month - 1 + months
     year = start.year + month_index // 12
     month = month_index % 12 + 1
-    last_day = calendar.monthrange(year, month)[1]  # כמה ימים יש בחודש הזה
+    last_day = days_in_month(year, month)
     return date(year, month, min(start.day, last_day))
 
 
@@ -266,10 +275,11 @@ def get_plans_to_buy(trainee_id):
     return plans
 
 
-def trainee_page(section, message=None, error=None):
-    """מחזיר את המתאמן לדף שלו, ישר לחלק המבוקש (עוגן #), עם הודעה בתוך אותו חלק."""
+def trainee_page(section, message=None, error=None, week=None):
+    """מחזיר את המתאמן לדף שלו, ישר לחלק המבוקש (עוגן #), עם הודעה בתוך אותו חלק.
+    week = איזה שבוע להציג בלוח (כדי לחזור לאותו שבוע אחרי שגיאה בהרשמה)."""
     return redirect(url_for("homepage", section=section, message=message, error=error,
-                            _anchor=section))
+                            week=week, _anchor=section))
 
 
 @app.route("/subscription")
@@ -410,7 +420,7 @@ def week_range(day):
 
 def month_range(day):
     """היום הראשון והאחרון בחודש הקלנדרי של day."""
-    last_day = calendar.monthrange(day.year, day.month)[1]
+    last_day = days_in_month(day.year, day.month)
     return day.replace(day=1), day.replace(day=last_day)
 
 
@@ -539,11 +549,11 @@ def register_workout():
 
     workout = read_workout_from_form()
     if workout is None:
-        return trainee_page("schedule", error="האימון לא נמצא.")
+        return trainee_page("schedule", error="האימון לא נמצא.", week=request.form.get("week"))
 
     error, price = check_registration_rules(trainee_id, workout)
     if error:
-        return trainee_page("schedule", error=error)
+        return trainee_page("schedule", error=error, week=request.form.get("week"))
 
     # אימון מיוחד בתשלום: קודם מציגים את המחיר ומבקשים אישור תשלום
     if price > 0 and request.form.get("confirm_payment") != "yes":
@@ -611,18 +621,59 @@ def get_my_registrations(trainee_id):
     return upcoming, past, cancelled
 
 
-def trainee_home(trainee_id, section, message, error):
+def build_week_grid(days, week):
+    """בונה טבלה שבועית (ראשון עד שבת) מהאימונים שבחלון ההרשמה.
+    week = כמה שבועות קדימה מהשבוע הנוכחי (0 = השבוע).
+    מחזיר את ימי השבוע (כותרות העמודות) ושורות: שורה לכל שעת התחלה, ותא לכל יום."""
+    sunday = week_range(date.today())[0] + timedelta(weeks=week)
+    week_days = []
+    for i in range(7):
+        day = sunday + timedelta(days=i)
+        week_days.append({"date": day, "day_name": DAY_NAMES[date_to_day_of_week(day)],
+                          "date_text": day.strftime("%d.%m")})
+
+    # כל האימונים של השבוע הזה, לפי (תאריך, שעת התחלה)
+    cells = {}
+    for day in days:
+        if sunday <= day["date"] <= sunday + timedelta(days=6):
+            for workout in day["workouts"]:
+                cells[(workout["workout_date"], workout["time_text"])] = workout
+
+    # שורה לכל שעת התחלה שיש בה אימון השבוע, מהמוקדמת למאוחרת
+    times = sorted(set(time_text for (_, time_text) in cells))
+    rows = []
+    for time_text in times:
+        row = {"time_text": time_text, "cells": []}
+        for week_day in week_days:
+            row["cells"].append(cells.get((week_day["date"], time_text)))
+        # שעת הסיום של השורה (כל האימונים באותה שעה נגמרים באותה שעה)
+        row["end_text"] = [cell for cell in row["cells"] if cell][0]["end_text"]
+        rows.append(row)
+    return week_days, rows
+
+
+def trainee_home(trainee_id, section, message, error, week_text="0"):
     """דף המתאמן: שם וסטטוס למעלה, ומתחת לוח אימונים, האימונים שלי והמנוי שלי.
     לפי המטלה, לוח האימונים וההרשמות מוצגים רק למי שיש לו מנוי בתוקף."""
     status = get_subscription_status(trainee_id)
-    days, upcoming, past, cancelled, free_left = [], [], [], [], 0
+
+    # חלון ההרשמה (14 יום) נוגע בכמה שבועות ראשון-שבת. מותר לעבור רק ביניהם
+    today = date.today()
+    last_day = (datetime.now() + REGISTRATION_WINDOW).date()
+    max_week = (week_range(last_day)[0] - week_range(today)[0]).days // 7
+    week = int(week_text) if week_text.isdigit() else 0
+    week = min(week, max_week)
+
+    week_days, week_rows, upcoming, past, cancelled, free_left = [], [], [], [], [], 0
     if status["is_valid"]:
         days = get_schedule_days(trainee_id)
+        week_days, week_rows = build_week_grid(days, week)
         upcoming, past, cancelled = get_my_registrations(trainee_id)
-        free_left = max(MONTHLY_FREE_SPECIALS - count_free_specials(trainee_id, date.today()), 0)
+        free_left = max(MONTHLY_FREE_SPECIALS - count_free_specials(trainee_id, today), 0)
     return render_template("trainee_home.html", status=status,
                            plans=get_plans_to_buy(trainee_id),
-                           days=days, free_left=free_left,
+                           week=week, max_week=max_week,
+                           week_days=week_days, week_rows=week_rows, free_left=free_left,
                            upcoming=upcoming, past=past, cancelled=cancelled,
                            section=section, message=message, error=error)
 

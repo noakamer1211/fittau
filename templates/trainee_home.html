@@ -31,57 +31,73 @@
         {% if not status.is_valid %}
             <p class="warning">האימונים הקרובים יוצגו כשיהיה לך מנוי בתוקף. מה חסר לך מופיע בראש הדף.</p>
         {% else %}
-            <p>האימונים ב-14 הימים הקרובים. כל אימון נמשך 60 דקות.
+            <p>האימונים ב-14 הימים הקרובים, לפי שבוע (ראשון עד שבת). כל אימון נמשך 60 דקות.
                נשארו לך החודש {{ free_left }} הרשמות ללא תשלום לאימונים מיוחדים.</p>
 
-            {% for day in days %}
-            <div class="card wide">
-                <h3>יום {{ day.day_name }}, {{ day.date_text }}</h3>
-                <table>
-                    <tr><th>שעות</th><th>אימון</th><th>מאמן</th><th>מקומות פנויים</th><th>מחיר</th><th></th></tr>
-                    {% for w in day.workouts %}
+            {# מעבר בין שבועות: קישורים רגילים עם ?week=, בלי JavaScript #}
+            <div class="week-nav">
+                {% if week > 0 %}
+                    <a class="btn btn-secondary" href="{{ url_for('homepage', week=week - 1, _anchor='schedule') }}">→ שבוע קודם</a>
+                {% else %}<span></span>{% endif %}
+                <strong><bdi dir="ltr">{{ week_days[0].date_text }} – {{ week_days[6].date_text }}</bdi></strong>
+                {% if week < max_week %}
+                    <a class="btn btn-secondary" href="{{ url_for('homepage', week=week + 1, _anchor='schedule') }}">שבוע הבא ←</a>
+                {% else %}<span></span>{% endif %}
+            </div>
+
+            <div class="card wide table-wrap">
+                <table class="week-table">
                     <tr>
-                        <td><bdi dir="ltr">{{ w.time_text }}–{{ w.end_text }}</bdi></td>
-                        <td>
-                            {% if w.is_special %}
-                                <strong>מיוחד:</strong> {{ w.special_type_name }} (דרגת קושי {{ w.difficulty }}/5)
-                            {% else %}
-                                אימון רגיל
-                            {% endif %}
-                        </td>
-                        <td>{{ w.trainer_first_name }} {{ w.trainer_last_name }}</td>
-                        <td>{{ w.free_places }} פנויים מתוך {{ w.capacity }}</td>
-                        <td>{% if w.is_special %}{{ w.registration_price }} ₪ (2 בחודש ללא תשלום){% else %}כלול במנוי{% endif %}</td>
-                        <td>
-                            {% if w.my_status == 'active' %}
-                                {# כבר רשום: אפשר לבטל #}
-                                <form method="post" action="{{ url_for('cancel_workout') }}">
-                                    <input type="hidden" name="day_of_week" value="{{ w.day_of_week }}">
-                                    <input type="hidden" name="start_time" value="{{ w.time_text }}">
-                                    <input type="hidden" name="workout_date" value="{{ w.date_iso }}">
-                                    <span class="success">נרשמת</span>
-                                    <button>ביטול</button>
-                                </form>
-                            {% elif w.my_status == 'cancelled' %}
-                                <span class="warning">ההרשמה בוטלה</span>
-                            {% elif w.free_places <= 0 %}
-                                <button disabled>מלא</button>
-                            {% else %}
-                                <form method="post" action="{{ url_for('register_workout') }}">
-                                    <input type="hidden" name="day_of_week" value="{{ w.day_of_week }}">
-                                    <input type="hidden" name="start_time" value="{{ w.time_text }}">
-                                    <input type="hidden" name="workout_date" value="{{ w.date_iso }}">
-                                    <button>הרשמה</button>
-                                </form>
-                            {% endif %}
-                        </td>
+                        <th>שעות</th>
+                        {% for d in week_days %}<th>{{ d.day_name }}<br><span class="muted">{{ d.date_text }}</span></th>{% endfor %}
                     </tr>
+                    {% for row in week_rows %}
+                    <tr>
+                        <th><bdi dir="ltr">{{ row.time_text }}–{{ row.end_text }}</bdi></th>
+                        {% for w in row.cells %}
+                        <td>
+                            {% if w %}
+                            <div class="slot{% if w.is_special %} slot-special{% endif %}">
+                                {% if w.is_special %}
+                                    <strong>{{ w.special_type_name }}</strong>
+                                    <span>מיוחד, קושי {{ w.difficulty }}/5</span>
+                                {% else %}
+                                    <strong>אימון רגיל</strong>
+                                {% endif %}
+                                <span>{{ w.trainer_first_name }} {{ w.trainer_last_name }}</span>
+                                <span>{{ w.free_places }} פנויים מתוך {{ w.capacity }}</span>
+                                <span>{% if w.is_special %}{{ w.registration_price }} ₪ (2 בחודש חינם){% else %}כלול במנוי{% endif %}</span>
+                                {% if w.my_status == 'active' %}
+                                    <form method="post" action="{{ url_for('cancel_workout') }}">
+                                        <input type="hidden" name="day_of_week" value="{{ w.day_of_week }}">
+                                        <input type="hidden" name="start_time" value="{{ w.time_text }}">
+                                        <input type="hidden" name="workout_date" value="{{ w.date_iso }}">
+                                        <span class="success">נרשמת</span>
+                                        <button>ביטול</button>
+                                    </form>
+                                {% elif w.my_status == 'cancelled' %}
+                                    <span class="warning">ההרשמה בוטלה</span>
+                                {% elif w.free_places <= 0 %}
+                                    <button disabled>מלא</button>
+                                {% else %}
+                                    <form method="post" action="{{ url_for('register_workout') }}">
+                                        <input type="hidden" name="day_of_week" value="{{ w.day_of_week }}">
+                                        <input type="hidden" name="start_time" value="{{ w.time_text }}">
+                                        <input type="hidden" name="workout_date" value="{{ w.date_iso }}">
+                                        <input type="hidden" name="week" value="{{ week }}">
+                                        <button>הרשמה</button>
+                                    </form>
+                                {% endif %}
+                            </div>
+                            {% endif %}
+                        </td>
+                        {% endfor %}
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="8">אין אימונים פתוחים להרשמה בשבוע הזה.</td></tr>
                     {% endfor %}
                 </table>
             </div>
-            {% else %}
-                <p>אין אימונים ב-14 הימים הקרובים.</p>
-            {% endfor %}
         {% endif %}
     </section>
 
