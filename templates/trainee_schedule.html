@@ -18,10 +18,10 @@
         <div class="card wide">
             <h2>יום {{ day.day_name }}, {{ day.date_text }}</h2>
             <table>
-                <tr><th>שעה</th><th>אימון</th><th>מאמן</th><th>מקומות פנויים</th><th>מחיר</th><th></th></tr>
+                <tr><th>שעות</th><th>אימון</th><th>מאמן</th><th>מקומות פנויים</th><th>מחיר</th><th></th></tr>
                 {% for w in day.workouts %}
                 <tr>
-                    <td>{{ w.time_text }}</td>
+                    <td>{{ w.time_text }}–{{ w.end_text }}</td>
                     <td>
                         {% if w.is_special %}
                             <strong>מיוחד:</strong> {{ w.special_type_name }} (דרגת קושי {{ w.difficulty }}/5)

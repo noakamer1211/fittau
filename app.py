@@ -323,6 +323,7 @@ REGULAR_MAX_PARTICIPANTS = 20   # אימון רגיל: עד 20 משתתפים
 WEEKLY_REGULAR_LIMIT = 3        # עד 3 הרשמות פעילות לאימונים רגילים בשבוע
 MONTHLY_FREE_SPECIALS = 2       # 2 הרשמות ללא תשלום לאימונים מיוחדים בכל חודש
 REGISTRATION_WINDOW = timedelta(days=14)  # אפשר להירשם עד 14 × 24 שעות קדימה
+WORKOUT_LENGTH = timedelta(minutes=60)     # משך כל אימון (קבוע, לא שמור בטבלה)
 
 
 def time_to_text(start_time):
@@ -339,6 +340,7 @@ def workout_start(workout):
 def add_display_fields(workout):
     """מוסיף לשורת אימון שדות להצגה: שעה כטקסט, שם היום, תאריך, קיבולת, מקומות פנויים."""
     workout["time_text"] = time_to_text(workout["start_time"])
+    workout["end_text"] = time_to_text(workout["start_time"] + WORKOUT_LENGTH)  # שעת סיום
     workout["day_name"] = DAY_NAMES[workout["day_of_week"]]
     workout["date_text"] = workout["workout_date"].strftime("%d.%m.%Y")
     workout["date_iso"] = workout["workout_date"].isoformat()  # לשדות נסתרים בטופס
@@ -587,6 +589,7 @@ def my_workouts():
     upcoming, past, cancelled = [], [], []
     for r in rows:
         r["time_text"] = time_to_text(r["start_time"])
+        r["end_text"] = time_to_text(r["start_time"] + WORKOUT_LENGTH)
         r["day_name"] = DAY_NAMES[r["day_of_week"]]
         r["date_text"] = r["workout_date"].strftime("%d.%m.%Y")
         r["date_iso"] = r["workout_date"].isoformat()
@@ -842,8 +845,8 @@ def read_special_type_form():
         return form, "יש למלא שם לסוג האימון."
     if not 1 <= difficulty <= 5:
         return form, "דרגת הקושי צריכה להיות בין 1 ל-5."
-    if max_participants < 1:
-        return form, "מספר המשתתפים המרבי צריך להיות לפחות 1."
+    if not 1 <= max_participants <= 20:
+        return form, "מספר המשתתפים המרבי צריך להיות בין 1 ל-20."
     if price < 0:
         return form, "המחיר לא יכול להיות שלילי."
     form["difficulty"], form["max_participants"], form["registration_price"] = \
@@ -1104,7 +1107,6 @@ def edit_workout():
 # דוחות מנהל
 # ---------------------------------------------------------------
 
-WORKOUT_LENGTH = timedelta(minutes=60)  # משך כל אימון (קבוע, לא שמור בטבלה)
 MONTH_NAMES = ["", "ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי",
                "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"]
 
