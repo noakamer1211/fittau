@@ -411,6 +411,18 @@ def read_workout_from_form():
     return get_workout(day_of_week, start_time, workout_date)
 
 
+def workout_description(workout):
+    """תיאור קצר של אימון להודעות, למשל:
+    אימון רגיל ביום שלישי, 15.12.2026, מ-07:00 עד 08:00, עם ספיר גל"""
+    if workout["is_special"]:
+        name = f"אימון מיוחד {workout['special_type_name']}"
+    else:
+        name = "אימון רגיל"
+    return (f"{name} ביום {workout['day_name']}, {workout['date_text']}, "
+            f"מ-{workout['time_text']} עד {workout['end_text']}, "
+            f"עם {workout['trainer_first_name']} {workout['trainer_last_name']}")
+
+
 def week_range(day):
     """השבוע (ראשון עד שבת) שהיום day נמצא בו. weekday() של Python: שני = 0 ... ראשון = 6."""
     days_since_sunday = (day.weekday() + 1) % 7
@@ -571,10 +583,11 @@ def register_workout():
         # לחיצה כפולה: ההרשמה הראשונה כבר נשמרה
         return trainee_page("my-workouts", message="ההרשמה כבר נקלטה.")
 
+    # ההודעה אומרת בדיוק לאיזה אימון נרשמת
     if price > 0:
-        message = f"נרשמת לאימון ושילמת {price} ₪."
+        message = f"נרשמת ל{workout_description(workout)}. שילמת {price} ₪."
     else:
-        message = "נרשמת לאימון בהצלחה!"
+        message = f"נרשמת ל{workout_description(workout)}."
     return trainee_page("my-workouts", message=message)
 
 
@@ -711,7 +724,7 @@ def cancel_workout():
         """UPDATE Registrations SET status = 'cancelled'
            WHERE trainee_id = %s AND day_of_week = %s AND start_time = %s AND workout_date = %s""",
         (trainee_id, workout["day_of_week"], workout["start_time"], workout["workout_date"]))
-    return trainee_page("my-workouts", message="ההרשמה בוטלה.")
+    return trainee_page("my-workouts", message=f"ביטלת את ההרשמה ל{workout_description(workout)}.")
 
 
 # ---------------------------------------------------------------
