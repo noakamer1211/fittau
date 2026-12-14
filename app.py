@@ -490,10 +490,12 @@ def schedule():
         return redirect(url_for("login"))
     trainee_id = session["user_id"]
 
-    # בלי מנוי בתוקף לא רואים את הלוח (אבל אפשר להיכנס ל"האימונים שלי")
-    if not has_valid_subscription(trainee_id):
+    # בלי מנוי בתוקף לא רואים את הלוח (לפי המטלה, גם צפייה בלוח דורשת מנוי בתוקף).
+    # מציגים למתאמן בדיוק מה חסר לו: אישור מנהל, הצהרת בריאות או מנוי פעיל
+    status = get_subscription_status(trainee_id)
+    if not status["is_valid"]:
         return render_template("trainee_schedule.html", has_subscription=False, days=[],
-                               error=request.args.get("error"))
+                               status=status, error=request.args.get("error"))
 
     now = datetime.now()
     today = now.date()

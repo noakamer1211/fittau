@@ -7,8 +7,19 @@
 
     {% if not has_subscription %}
         {# בלי מנוי בתוקף לא מציגים את הלוח #}
-        <p class="warning">כדי לראות את לוח האימונים ולהירשם צריך מנוי בתוקף והצהרת בריאות חתומה.
-           <a href="{{ url_for('subscription') }}">למסך המנוי</a></p>
+        <p class="warning">כדי לראות את לוח האימונים ולהירשם לאימונים צריך מנוי בתוקף. מה חסר לך:</p>
+        <ul>
+            {% if not status.is_approved %}
+            <li>הרישום שלך עוד לא אושר ע"י מנהל. אחרי האישור תוכל/י לרכוש מנוי.</li>
+            {% endif %}
+            {% if not status.health_signed %}
+            <li>לא חתמת על הצהרת בריאות. <a href="{{ url_for('subscription') }}">לחתימה במסך המנוי</a></li>
+            {% endif %}
+            {% if not status.current %}
+            <li>אין לך מנוי פעיל להיום.
+                {% if status.is_approved %}<a href="{{ url_for('subscription') }}">לרכישת מנוי</a>{% endif %}</li>
+            {% endif %}
+        </ul>
         <p><a href="{{ url_for('my_workouts') }}">לאימונים שלי</a> (שם אפשר לראות ולבטל הרשמות קיימות)</p>
     {% else %}
         <p>האימונים ב-14 הימים הקרובים. כל אימון נמשך 60 דקות.
