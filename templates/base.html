@@ -2,28 +2,63 @@
 <html lang="he" dir="rtl">
 <head>
     <meta charset="UTF-8">
+    {# בלי השורה הזאת, הטלפון מציג את האתר מוקטן כמו במחשב #}
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}FITTAU{% endblock %}</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    {# הגופנים מ-Google Fonts: Oswald ללוגו, Outfit לכותרות באנגלית, Rubik לטקסט בעברית #}
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Outfit:wght@400;600;700;800&family=Rubik:wght@400;500;700;800&display=swap">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/fittau.css') }}">
 </head>
 <body>
-    <header>
-        <a href="{{ url_for('homepage') }}">
-            <img src="{{ url_for('static', filename='logo.png') }}" alt="FITTAU" class="logo">
-        </a>
-        {# תפריט: מוצג רק למשתמש מחובר, ותלוי בתפקיד שלו #}
-        {% if session.get('user_id') %}
-        <nav>
-            <span class="hello">שלום, {{ session['first_name'] }}</span>
-            <a href="{{ url_for('homepage') }}">דף הבית</a>
+    {# 1. שורת ניווט שחורה: מוצגת רק למשתמש מחובר, ורק עם הדפים שמתאימים לתפקיד שלו.
+       request.endpoint הוא שם הפונקציה של הדף הנוכחי, וכך מסמנים אותו בניווט.
+       מוסיפים כאן קישור כל פעם שנבנה דף חדש. #}
+    {% if session.get('user_id') %}
+    <nav class="topnav" aria-label="ניווט ראשי">
+        <ul>
             {% if session['role'] == 'trainee' %}
-            <a href="{{ url_for('subscription') }}">המנוי שלי</a>
+            <li><a href="{{ url_for('homepage') }}"
+                   {% if request.endpoint == 'homepage' %}aria-current="page"{% endif %}>בית</a></li>
+            <li><a href="{{ url_for('subscription') }}"
+                   {% if request.endpoint == 'subscription' %}aria-current="page"{% endif %}>המנוי שלי</a></li>
+            {% elif session['role'] == 'manager' %}
+            <li><a href="{{ url_for('homepage') }}"
+                   {% if request.endpoint == 'homepage' %}aria-current="page"{% endif %}>ממשק מנהל</a></li>
             {% endif %}
-            <a href="{{ url_for('logout') }}">התנתקות</a>
-        </nav>
-        {% endif %}
+        </ul>
+    </nav>
+    {% endif %}
+
+    {# 2. ראש הדף: FITTAU בצד אחד, כניסה/הרשמה או יציאה בצד השני #}
+    <header class="site-header">
+        <div class="inner">
+            <a href="{{ url_for('homepage') }}" class="logo">FITTAU</a>
+            <div class="header-actions">
+                {% if session.get('user_id') %}
+                    <span class="hello">שלום, {{ session['first_name'] }}</span>
+                    <a href="{{ url_for('logout') }}" class="btn btn-secondary btn-small">יציאה</a>
+                {% elif request.endpoint == 'login' %}
+                    <a href="{{ url_for('register') }}" class="btn btn-secondary btn-small">הרשמה</a>
+                {% else %}
+                    <a href="{{ url_for('login') }}" class="btn btn-secondary btn-small">כניסה</a>
+                {% endif %}
+            </div>
+        </div>
     </header>
+
+    {# 3. התוכן של כל עמוד נכנס כאן #}
     <main>
         {% block content %}{% endblock %}
     </main>
+
+    {# 4. footer פשוט #}
+    <footer class="site-footer">
+        <div class="inner">
+            <span class="logo">FITTAU</span>
+            <span>סטודיו כושר · פרויקט בקורס מערכות מידע, אוניברסיטת תל אביב</span>
+        </div>
+    </footer>
 </body>
 </html>

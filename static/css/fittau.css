@@ -1,0 +1,481 @@
+/* fittau.css - קובץ העיצוב היחיד של אתר FITTAU.
+   הסגנון: רקע בהיר, טקסט וכפתורים בשחור, בלי צבע הדגשה.
+   כל הצבעים, הגדלים והמרווחים מוגדרים פעם אחת במשתנים (:root),
+   וכל שאר הכללים משתמשים רק במשתנים האלה. */
+
+/* =========================================================
+   1. משתנים (מערכת העיצוב)
+   ========================================================= */
+:root {
+    /* צבעים */
+    --bg: #EEF2F3;          /* רקע הדף */
+    --bg-header: #F6F8F9;   /* רקע ראש הדף */
+    --surface: #FFFFFF;     /* כרטיסים */
+    --text: #111111;        /* טקסט ראשי וכפתור ראשי */
+    --text-muted: #444444;  /* טקסט משני */
+    --text-inverse: #FFFFFF;/* טקסט על רקע שחור */
+    --line: #DDE3E5;        /* קווים וגבולות */
+    --disabled-bg: #E4E8E9;
+    --disabled-text: #555555;
+    --success: #1E7B3A;     /* הודעות הצלחה בלבד */
+    --error: #B3261E;       /* הודעות שגיאה בלבד */
+
+    /* פונטים */
+    --font-display: "Outfit", "Rubik", sans-serif;
+    --font-logo: "Oswald", sans-serif;
+    --font-body: "Rubik", "Outfit", Arial, sans-serif;
+
+    /* סולם גדלי טקסט */
+    --fs-12: 12px; --fs-14: 14px; --fs-16: 16px; --fs-17: 17px;
+    --fs-18: 18px; --fs-24: 24px; --fs-32: 32px; --fs-44: 44px; --fs-88: 88px;
+
+    /* ריווח (סולם של 4/8) */
+    --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px;
+    --s-6: 32px; --s-7: 48px; --s-8: 80px;
+
+    /* צורות */
+    --r-pill: 999px;
+    --r-card: 28px;
+    --r-hero: 36px;
+    --r-field: 14px;
+    --max-w: 1360px;
+    --max-w-form: 560px;
+    --tap: 44px;            /* גודל מינימלי לאזור לחיץ */
+
+    /* מעברים */
+    --ease: 200ms ease-out;
+}
+
+/* =========================================================
+   2. בסיס
+   ========================================================= */
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: var(--fs-17);
+    font-weight: 400;
+    line-height: 1.6;
+    /* ה-footer נדחף לתחתית גם בעמודים קצרים */
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+main {
+    flex: 1;
+    width: 100%;
+    max-width: var(--max-w);
+    margin: 0 auto;
+    padding: var(--s-6) var(--s-4) var(--s-8);
+}
+
+h1, h2, h3 {
+    font-weight: 700;
+    line-height: 1.2;
+    margin: 0 0 var(--s-4);
+}
+
+h1 { font-size: var(--fs-32); font-weight: 800; }
+h2 { font-size: var(--fs-24); }
+h3 { font-size: var(--fs-18); }
+
+p {
+    margin: 0 0 var(--s-4);
+    max-width: 75ch; /* אורך שורה נוח לקריאה */
+}
+
+a {
+    color: var(--text);
+    text-underline-offset: 3px;
+}
+
+/* מסגרת פוקוס גלויה לכל אלמנט שאפשר להגיע אליו במקלדת */
+:focus-visible {
+    outline: 3px solid var(--text);
+    outline-offset: 3px;
+}
+
+/* מספרים, שעות ומחירים ברוחב קבוע, כדי שיסתדרו בעמודות */
+.num, td, th {
+    font-variant-numeric: tabular-nums;
+}
+
+/* כותרת ענק באנגלית של חלק בעמוד (THE CLASSES, MEMBERSHIP...) */
+.section-title {
+    font-family: var(--font-display);
+    font-size: var(--fs-44);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -1px;
+    text-transform: uppercase;
+    text-align: center;
+    margin: var(--s-7) 0 var(--s-6);
+}
+
+/* טקסט שרק קוראי מסך מקריאים */
+.visually-hidden {
+    position: absolute;
+    width: 1px; height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+/* =========================================================
+   3. שורת הניווט השחורה
+   ========================================================= */
+.topnav {
+    background: var(--text);
+}
+
+.topnav ul {
+    list-style: none;
+    margin: 0 auto;
+    padding: var(--s-2) var(--s-4);
+    max-width: var(--max-w);
+    display: flex;
+    gap: var(--s-2);
+    /* בטלפון: אם אין מקום, השורה נגללת לרוחב במקום לרדת שורה */
+    overflow-x: auto;
+}
+
+.topnav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap);
+    padding: 0 var(--s-4);
+    border-radius: var(--r-pill);
+    color: var(--text-inverse);
+    font-size: var(--fs-16);
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background var(--ease), color var(--ease);
+}
+
+.topnav a:hover {
+    background: rgba(255, 255, 255, .16);
+}
+
+/* העמוד הנוכחי: גלולה לבנה */
+.topnav a[aria-current="page"] {
+    background: var(--surface);
+    color: var(--text);
+}
+
+.topnav a:focus-visible {
+    outline-color: var(--text-inverse);
+}
+
+/* =========================================================
+   4. ראש הדף הבהיר
+   ========================================================= */
+.site-header {
+    background: var(--bg-header);
+    border-bottom: 1px solid var(--line);
+}
+
+.site-header .inner {
+    max-width: var(--max-w);
+    margin: 0 auto;
+    padding: var(--s-3) var(--s-4);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-4);
+}
+
+/* FITTAU בכתב במקום תמונת לוגו */
+.logo {
+    font-family: var(--font-logo);
+    font-size: var(--fs-32);
+    font-weight: 600;
+    letter-spacing: 1px;
+    color: var(--text);
+    text-decoration: none;
+    line-height: 1;
+    /* המילה באנגלית, אז היא נכתבת משמאל לימין גם בדף עברי */
+    direction: ltr;
+}
+
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--s-4);
+}
+
+.hello {
+    color: var(--text-muted);
+    font-size: var(--fs-16);
+}
+
+/* =========================================================
+   5. כפתורים
+   ========================================================= */
+button,
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--s-2);
+    min-height: var(--tap);
+    padding: 14px 28px;
+    border: 3px solid var(--text);
+    border-radius: var(--r-pill);
+    background: var(--text);            /* כפתור ראשי: שחור */
+    color: var(--text-inverse);
+    font-family: var(--font-body);
+    font-size: var(--fs-16);
+    font-weight: 700;
+    line-height: 1;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background var(--ease), color var(--ease), opacity var(--ease);
+}
+
+button:hover,
+.btn:hover {
+    opacity: .85;
+}
+
+/* כפתור משני: שקוף עם מסגרת */
+.btn-secondary {
+    background: transparent;
+    color: var(--text);
+}
+
+.btn-secondary:hover {
+    background: var(--text);
+    color: var(--text-inverse);
+    opacity: 1;
+}
+
+/* כפתור קטן (למשל בתוך שורה של טבלה) */
+.btn-small {
+    padding: 8px 18px;
+    font-size: var(--fs-14);
+}
+
+/* כפתור מושבת */
+button:disabled,
+.btn[aria-disabled="true"] {
+    background: var(--disabled-bg);
+    border-color: var(--disabled-bg);
+    color: var(--disabled-text);
+    cursor: not-allowed;
+    opacity: 1;
+}
+
+/* כפתור זכוכית - רק מעל תמונה או סרטון */
+.btn-glass {
+    background: rgba(255, 255, 255, .28);
+    backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, .5);
+    border-radius: var(--r-card);
+    color: var(--text-inverse);
+}
+
+/* =========================================================
+   6. כרטיסים
+   ========================================================= */
+.card {
+    background: var(--surface);
+    border-radius: var(--r-card);
+    padding: 28px;
+    margin: 0 auto var(--s-5);
+    max-width: var(--max-w-form);
+}
+
+.card.narrow { max-width: 440px; }
+.card.wide   { max-width: none; }
+
+/* כרטיס רחב עם טבלה: בטלפון הטבלה נגללת בתוך הכרטיס ולא מותחת את כל הדף */
+.card.wide { overflow-x: auto; }
+
+/* =========================================================
+   7. טפסים
+   ========================================================= */
+form h2 {
+    font-size: var(--fs-18);
+    margin-top: var(--s-5);
+}
+
+label {
+    display: block;
+    margin-bottom: var(--s-4);
+    font-weight: 500;
+}
+
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="tel"],
+input[type="date"],
+input[type="number"],
+select {
+    display: block;
+    width: 100%;
+    min-height: var(--tap);
+    margin-top: var(--s-1);
+    padding: var(--s-2) var(--s-4);
+    border: 2px solid var(--line);
+    border-radius: var(--r-field);
+    background: var(--surface);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: var(--fs-16);
+    transition: border-color var(--ease);
+}
+
+input:hover,
+select:hover {
+    border-color: var(--text-muted);
+}
+
+input:focus-visible,
+select:focus-visible {
+    border-color: var(--text);
+}
+
+/* שדה שנכשל בבדיקה של הדפדפן (אחרי שהמשתמש כבר הקליד בו) */
+input:user-invalid {
+    border-color: var(--error);
+}
+
+/* תיבת סימון: התיבה והטקסט באותה שורה */
+label.checkbox {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--s-3);
+    font-weight: 400;
+}
+
+label.checkbox input {
+    width: 22px;
+    height: 22px;
+    margin: 2px 0 0;
+    flex-shrink: 0;
+    accent-color: var(--text);
+    cursor: pointer;
+}
+
+form button {
+    margin-top: var(--s-2);
+}
+
+/* =========================================================
+   8. הודעות למשתמש (הצלחה, שגיאה, אזהרה)
+   המשמעות כתובה תמיד במילים, הצבע רק מוסיף.
+   ========================================================= */
+.success,
+.error,
+.warning {
+    padding: var(--s-3) var(--s-4);
+    border-radius: var(--r-field);
+    border-inline-start: 6px solid currentColor;
+    background: var(--surface);
+    font-weight: 500;
+    max-width: none;
+}
+
+.success { color: var(--success); }
+.error   { color: var(--error); }
+.warning { color: var(--text); border-inline-start-color: var(--text); }
+
+/* בתוך כרטיס לבן, ההודעה מקבלת רקע בהיר כדי שתבלוט */
+.card .success,
+.card .error,
+.card .warning {
+    background: var(--bg);
+}
+
+/* =========================================================
+   9. טבלאות
+   ========================================================= */
+/* עוטפים טבלה ב-div.table-wrap כדי שבטלפון היא תיגלל לרוחב */
+.table-wrap {
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+th, td {
+    padding: var(--s-3);
+    border-bottom: 1px solid var(--line);
+    text-align: start;
+    vertical-align: middle;
+}
+
+th {
+    font-size: var(--fs-14);
+    font-weight: 700;
+    color: var(--text-muted);
+}
+
+td form {
+    margin: 0;
+}
+
+td button {
+    margin-top: 0;
+}
+
+/* =========================================================
+   10. footer
+   ========================================================= */
+.site-footer {
+    background: var(--text);
+    color: var(--text-inverse);
+    font-size: var(--fs-14);
+}
+
+.site-footer .inner {
+    max-width: var(--max-w);
+    margin: 0 auto;
+    padding: var(--s-5) var(--s-4);
+    display: flex;
+    justify-content: space-between;
+    gap: var(--s-4);
+    flex-wrap: wrap;
+}
+
+.site-footer .logo {
+    color: var(--text-inverse);
+    font-size: var(--fs-24);
+}
+
+/* =========================================================
+   11. מסכים גדולים יותר (העיצוב מתחיל מהטלפון)
+   ========================================================= */
+@media (min-width: 768px) {
+    main {
+        padding: var(--s-7) var(--s-5) var(--s-8);
+    }
+    h1 { font-size: var(--fs-44); }
+    .section-title { font-size: var(--fs-88); }
+    .site-header .inner { padding: var(--s-4) var(--s-5); }
+    .topnav ul { padding: var(--s-2) var(--s-5); }
+}
+
+@media (min-width: 1024px) {
+    .logo { font-size: var(--fs-44); }
+}
+
+/* =========================================================
+   12. מי שביקש פחות תנועה במערכת ההפעלה: מבטלים מעברים
+   ========================================================= */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        transition: none !important;
+        animation: none !important;
+    }
+}
