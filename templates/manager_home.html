@@ -2,5 +2,27 @@
 {% block title %}ניהול - FITTAU{% endblock %}
 {% block content %}
     <h1>שלום, {{ session['first_name'] }}!</h1>
-    <p>כאן יופיעו בהמשך כל מסכי הניהול.</p>
+    <p>ממשק הניהול של הסטודיו. בחר/י פעולה:</p>
+    {# כרטיס לכל פעולה של המנהל #}
+    <div class="card wide">
+        <h2><a href="{{ url_for('manager_trainees') }}">אישור משתמשים ופרטי מנויים</a></h2>
+        <p>{% if pending_count > 0 %}<span class="warning">{{ pending_count }} מתאמנים ממתינים לאישור.</span>
+           {% else %}אין מתאמנים שממתינים לאישור.{% endif %}</p>
+    </div>
+    <div class="card wide">
+        <h2><a href="{{ url_for('manager_workouts') }}">לוח אימונים ושיבוץ</a></h2>
+        <p>קביעת אימונים חדשים, החלפת מאמן או סוג, ותפוסת כל אימון.</p>
+    </div>
+    <div class="card wide">
+        <h2><a href="{{ url_for('manager_trainers') }}">מאמנים והסמכות</a></h2>
+        <p>הוספה והסרה של מאמנים, ועדכון הסמכות לאימונים מיוחדים.</p>
+    </div>
+    <div class="card wide">
+        <h2><a href="{{ url_for('manager_special_types') }}">סוגי אימונים מיוחדים</a></h2>
+        <p>יצירה ועדכון של דרגת קושי, מקסימום משתתפים ומחיר.</p>
+    </div>
+    <div class="card wide">
+        <h2><a href="{{ url_for('manager_plans') }}">מחירי מנויים</a></h2>
+        <p>עדכון המחיר של המנוי החודשי והשנתי.</p>
+    </div>
 {% endblock %}

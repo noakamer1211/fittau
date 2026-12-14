@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}לוח אימונים - ניהול - FITTAU{% endblock %}
+{% block content %}
+    <h1>לוח אימונים</h1>
+    {% if message %}<p class="success">{{ message }}</p>{% endif %}
+    {% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+    {# --- מעבר בין שבועות בעזרת query string (?date=...) --- #}
+    <p>
+        <a href="{{ url_for('manager_workouts', date=prev_week) }}">→ שבוע קודם</a> |
+        שבוע {{ sunday.strftime('%d.%m.%Y') }} עד {{ saturday.strftime('%d.%m.%Y') }} |
+        <a href="{{ url_for('manager_workouts', date=next_week) }}">שבוע הבא ←</a>
+    </p>
+
+    <div class="card wide">
+        <table>
+            <tr><th>תאריך</th><th>שעה</th><th>אימון</th><th>מאמן</th><th>נרשמים</th><th></th></tr>
+            {% for w in workouts %}
+            <tr>
+                <td>יום {{ w.day_name }}, {{ w.date_text }}</td>
+                <td>{{ w.time_text }}</td>
+                <td>{% if w.is_special %}מיוחד: {{ w.special_type_name }}{% else %}רגיל{% endif %}</td>
+                <td>{{ w.trainer_first_name }} {{ w.trainer_last_name }}</td>
+                <td>{{ w.taken }} מתוך {{ w.capacity }}</td>
+                <td>
+                    {% if w.is_future %}
+                        <a href="{{ url_for('edit_workout', day_of_week=w.day_of_week, start_time=w.time_text, workout_date=w.date_iso) }}">שינוי</a>
+                    {% else %}
+                        התקיים
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6">אין אימונים בשבוע הזה.</td></tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    {# --- שיבוץ אימון חדש --- #}
+    <div class="card">
+        <h2>קביעת אימון חדש</h2>
+        <form method="post" action="{{ url_for('manager_workouts') }}">
+            <label>מועד קבוע
+                <select name="slot" required>
+                    {% for s in slots %}
+                    {% set value = s.day_of_week|string + '|' + s.time_text %}
+                    <option value="{{ value }}" {% if form.slot == value %}selected{% endif %}>
+                        יום {{ s.day_name }} {{ s.time_text }} ({% if s.slot_type == 'special' %}מיוחד{% else %}רגיל{% endif %})
+                    </option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label>תאריך
+                <input type="date" name="workout_date" value="{{ form.workout_date or '' }}" required>
+            </label>
+            <label>מאמן
+                <select name="trainer_id" required>
+                    {% for t in trainers %}
+                    <option value="{{ t.trainer_id }}" {% if form.trainer_id == t.trainer_id %}selected{% endif %}>{{ t.first_name }} {{ t.last_name }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label>סוג אימון מיוחד (רק למועד מיוחד)
+                <select name="special_type_name">
+                    <option value="">-- אימון רגיל --</option>
+                    {% for t in types %}
+                    <option value="{{ t.type_name }}" {% if form.special_type_name == t.type_name %}selected{% endif %}>{{ t.type_name }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <button>קביעת אימון</button>
+        </form>
+    </div>
+{% endblock %}

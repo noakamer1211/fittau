@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}מחירי מנויים - FITTAU{% endblock %}
+{% block content %}
+    <div class="card">
+        <h1>מחירי מנויים</h1>
+        {% if message %}<p class="success">{{ message }}</p>{% endif %}
+        {% if error %}<p class="error">{{ error }}</p>{% endif %}
+        <form method="post" action="{{ url_for('manager_plans') }}">
+            {% for plan in plans %}
+            <label>מנוי {{ plan.plan_name }} ({{ plan.duration_months }} חודשים), מחיר ב-₪
+                <input type="number" name="price_{{ plan.plan_name }}" min="1" step="0.01" value="{{ plan.price }}" required>
+            </label>
+            {% endfor %}
+            <button>שמירת מחירים</button>
+        </form>
+    </div>
+{% endblock %}

@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}מאמנים - FITTAU{% endblock %}
+{% block content %}
+    <h1>מאמנים והסמכות</h1>
+    {% if message %}<p class="success">{{ message }}</p>{% endif %}
+    {% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+    <div class="card wide">
+        <h2>כל המאמנים</h2>
+        <table>
+            <tr><th>שם</th><th>ת"ז</th><th>טלפון</th><th>מוסמך לאימונים מיוחדים</th><th>סטטוס</th><th></th></tr>
+            {% for t in trainers %}
+            <tr>
+                <td>{{ t.first_name }} {{ t.last_name }}</td>
+                <td>{{ t.trainer_id }}</td>
+                <td>{{ t.phone }}</td>
+                <td>{% if t.types %}{{ t.types|join(', ') }}{% else %}אין הסמכות{% endif %}</td>
+                {% if t.removal_date %}
+                    <td>הוסר ב-{{ t.removal_date.strftime('%d.%m.%Y') }}</td>
+                    <td></td>
+                {% else %}
+                    <td>פעיל</td>
+                    <td>
+                        <a href="{{ url_for('trainer_certifications', trainer_id=t.trainer_id) }}">עדכון הסמכות</a>
+                        <form method="post" action="{{ url_for('remove_trainer', trainer_id=t.trainer_id) }}">
+                            <button>הסרה</button>
+                        </form>
+                    </td>
+                {% endif %}
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    {# --- הוספת מאמן חדש --- #}
+    <div class="card">
+        <h2>הוספת מאמן</h2>
+        <form method="post" action="{{ url_for('manager_trainers') }}">
+            <label>תעודת זהות (9 ספרות)
+                <input type="text" name="trainer_id" value="{{ form.trainer_id or '' }}" required>
+            </label>
+            <label>שם פרטי
+                <input type="text" name="first_name" value="{{ form.first_name or '' }}" required>
+            </label>
+            <label>שם משפחה
+                <input type="text" name="last_name" value="{{ form.last_name or '' }}" required>
+            </label>
+            <label>טלפון
+                <input type="tel" name="phone" value="{{ form.phone or '' }}" required>
+            </label>
+            <label>תאריך לידה
+                <input type="date" name="birth_date" value="{{ form.birth_date or '' }}" required>
+            </label>
+            <button>הוספה</button>
+        </form>
+    </div>
+{% endblock %}

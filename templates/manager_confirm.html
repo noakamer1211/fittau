@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}אישור - FITTAU{% endblock %}
+{% block content %}
+    {# עמוד אישור כללי לפעולות של מנהל (למשל הסרת מאמן) #}
+    <div class="card">
+        <h1>{{ title }}</h1>
+        <p>{{ text }}</p>
+        <form method="post" action="{{ action }}">
+            <input type="hidden" name="confirm" value="yes">
+            <button>כן, לאשר</button>
+        </form>
+        <p><a href="{{ back }}">ביטול וחזרה</a></p>
+    </div>
+{% endblock %}

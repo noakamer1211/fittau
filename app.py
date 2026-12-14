@@ -4,7 +4,7 @@ import calendar
 from datetime import date, datetime, timedelta
 
 import mysql.connector
-from flask import Flask, redirect, render_template, request, session, url_for
+from flask import Flask, abort, redirect, render_template, request, session, url_for
 from flask_session import Session
 
 import db
@@ -36,7 +36,9 @@ def homepage():
         return redirect(url_for("login"))
 
     if session["role"] == "manager":
-        return render_template("manager_home.html")
+        # כמה מתאמנים ממתינים לאישור, כדי להציג בכרטיס של אישור משתמשים
+        pending = db.query_one("SELECT COUNT(*) AS amount FROM Trainees WHERE is_approved = FALSE")
+        return render_template("manager_home.html", pending_count=pending["amount"])
 
     # מתאמן: מציגים את מצב המנוי שלו
     return render_template("trainee_home.html",
@@ -623,8 +625,479 @@ def cancel_workout():
 
 
 # ---------------------------------------------------------------
+# ממשק מנהל: עזרים
+# ---------------------------------------------------------------
+
+def date_to_day_of_week(day):
+    """ממיר תאריך למספר היום שלנו (1 = ראשון ... 7 = שבת).
+    ב-Python weekday() מחזיר שני = 0 ... ראשון = 6."""
+    return (day.weekday() + 1) % 7 + 1
+
+
+def get_active_trainers():
+    """מאמנים פעילים = מאמנים שלא הוסרו (removal_date ריק)."""
+    return db.query("""SELECT trainer_id, first_name, last_name FROM Trainers
+                       WHERE removal_date IS NULL ORDER BY first_name, last_name""")
+
+
+def is_certified(trainer_id, type_name):
+    """האם המאמן מוסמך לסוג האימון המיוחד."""
+    row = db.query_one("SELECT trainer_id FROM Certifications WHERE trainer_id = %s AND type_name = %s",
+                       (trainer_id, type_name))
+    return row is not None
+
+
+def check_trainer_for_workout(trainer_id, special_type_name):
+    """בודק שהמאמן מתאים לאימון: פעיל, ובאימון מיוחד גם מוסמך לסוג. מחזיר שגיאה או None."""
+    trainer = db.query_one("SELECT removal_date FROM Trainers WHERE trainer_id = %s", (trainer_id,))
+    if trainer is None:
+        return "המאמן לא נמצא."
+    if trainer["removal_date"] is not None:
+        return "המאמן הוסר מהסטודיו, ואי אפשר לשבץ אותו לאימונים חדשים."
+    if special_type_name and not is_certified(trainer_id, special_type_name):
+        return "המאמן לא מוסמך לסוג האימון המיוחד שנבחר."
+    return None
+
+
+# ---------------------------------------------------------------
+# ממשק מנהל: אישור משתמשים ופרטי מנויים
+# ---------------------------------------------------------------
+
+@app.route("/manager/trainees")
+def manager_trainees():
+    if session.get("role") != "manager":
+        return redirect(url_for("login"))
+    pending = db.query(
+        """SELECT trainee_id, first_name, last_name, email, phone, registration_date
+           FROM Trainees WHERE is_approved = FALSE ORDER BY registration_date""")
+    trainees = db.query(
+        """SELECT trainee_id, first_name, last_name, email, phone, health_declaration_signed
+           FROM Trainees WHERE is_approved = TRUE ORDER BY first_name, last_name""")
+    # לכל מתאמן מחשבים את מצב המנוי שלו היום (אותה פונקציה שמשמשת את המתאמן)
+    for t in trainees:
+        t["status"] = get_subscription_status(t["trainee_id"])
+    return render_template("manager_trainees.html", pending=pending, trainees=trainees,
+                           message=request.args.get("message"))
+
+
+@app.route("/manager/trainees/<trainee_id>/approve", methods=["POST"])
+def approve_trainee(trainee_id):
+    if session.get("role") != "manager":
+        return redirect(url_for("login"))
+    db.execute("UPDATE Trainees SET is_approved = TRUE WHERE trainee_id = %s", (trainee_id,))
+    return redirect(url_for("manager_trainees", message="המתאמן אושר."))
+
+
+# ---------------------------------------------------------------
+# ממשק מנהל: מאמנים והסמכות
+# ---------------------------------------------------------------
+
+@app.route("/manager/trainers", methods=["GET", "POST"])
+def manager_trainers():
+    if session.get("role") != "manager":
+        return redirect(url_for("login"))
+
+    error = None
+    form = {}
+    if request.method == "POST":
+        # הוספת מאמן חדש
+        form = {
+            "trainer_id": request.form.get("trainer_id", "").strip(),
+            "first_name": request.form.get("first_name", "").strip(),
+            "last_name": request.form.get("last_name", "").strip(),
+            "phone": request.form.get("phone", "").strip(),
+            "birth_date": request.form.get("birth_date", ""),
+        }
+        if "" in form.values():
+            error = "יש למלא את כל השדות."
+        elif not (form["trainer_id"].isdigit() and len(form["trainer_id"]) == 9):
+            error = "תעודת זהות צריכה להיות 9 ספרות."
+        elif form["birth_date"] >= date.today().isoformat():
+            error = "תאריך הלידה צריך להיות בעבר."
+        elif db.query_one("SELECT trainer_id FROM Trainers WHERE trainer_id = %s",
+                          (form["trainer_id"],)):
+            error = "כבר יש מאמן עם תעודת הזהות הזו."
+        else:
+            db.insert(
+                """INSERT INTO Trainers (trainer_id, first_name, last_name, phone, birth_date)
+                   VALUES (%s, %s, %s, %s, %s)""",
+                (form["trainer_id"], form["first_name"], form["last_name"],
+                 form["phone"], form["birth_date"]))
+            return redirect(url_for("manager_trainers",
+                                    message="המאמן נוסף. עכשיו אפשר לעדכן את ההסמכות שלו."))
+
+    trainers = db.query(
+        """SELECT trainer_id, first_name, last_name, phone, birth_date, removal_date
+           FROM Trainers ORDER BY removal_date IS NOT NULL, first_name, last_name""")
+    # ההסמכות של כל המאמנים, כדי להציג ליד כל מאמן את הסוגים שלו
+    certifications = db.query("SELECT trainer_id, type_name FROM Certifications ORDER BY type_name")
+    for t in trainers:
+        t["types"] = [c["type_name"] for c in certifications if c["trainer_id"] == t["trainer_id"]]
+    return render_template("manager_trainers.html", trainers=trainers, form=form, error=error,
+                           message=request.args.get("message"))
+
+
+@app.route("/manager/trainers/<trainer_id>/remove", methods=["POST"])
+def remove_trainer(trainer_id):
+    if session.get("role") != "manager":
+        return redirect(url_for("login"))
+    trainer = db.query_one("SELECT first_name, last_name, removal_date FROM Trainers WHERE trainer_id = %s",
+                           (trainer_id,))
+    if trainer is None or trainer["removal_date"] is not None:
+        return redirect(url_for("manager_trainers", message="המאמן כבר לא פעיל."))
+
+    # הסרה מבקשת אישור לפני שהיא מתבצעת (עמוד אישור, בלי JavaScript)
+    if request.form.get("confirm") != "yes":
+        return render_template("manager_confirm.html",
+                               title="הסרת מאמן",
+                               text=f"להסיר את {trainer['first_name']} {trainer['last_name']} מהסטודיו? "
+                                    "פרטיו והאימונים שהעביר נשמרים, ואימונים שהוא כבר משובץ אליהם "
+                                    "יתקיימו כמתוכנן. אי אפשר יהיה לשבץ אותו לאימונים חדשים.",
+                               action=url_for("remove_trainer", trainer_id=trainer_id),
+                               back=url_for("manager_trainers"))
+
+    # הסרה לא מוחקת: שומרים את תאריך ההסרה
+    db.execute("UPDATE Trainers SET removal_date = %s WHERE trainer_id = %s",
+               (date.today(), trainer_id))
+    return redirect(url_for("manager_trainers", message="המאמן הוסר מהסטודיו."))
+
+
+@app.route("/manager/trainers/<trainer_id>/certifications", methods=["GET", "POST"])
+def trainer_certifications(trainer_id):
+    if session.get("role") != "manager":
+        return redirect(url_for("login"))
+    trainer = db.query_one("SELECT trainer_id, first_name, last_name, removal_date FROM Trainers "
+                           "WHERE trainer_id = %s", (trainer_id,))
+    if trainer is None:
+        abort(404)
+    current = [c["type_name"] for c in
+               db.query("SELECT type_name FROM Certifications WHERE trainer_id = %s", (trainer_id,))]
+
+    error = None
+    if request.method == "POST":
+        all_types = [t["type_name"] for t in db.query("SELECT type_name FROM SpecialTypes")]
+        # כל תיבות הסימון שסומנו (רק סוגים שקיימים בטבלה)
+        chosen = [t for t in request.form.getlist("types") if t in all_types]
+        to_add = [t for t in chosen if t not in current]
+        to_remove = [t for t in current if t not in chosen]
+
+        # אי אפשר להסיר הסמכה אם המאמן משובץ לאימון מיוחד עתידי מאותו סוג
+        blocked = []
+        for type_name in to_remove:
+            future = db.query(
+                """SELECT workout_date, start_time FROM Workouts
+                   WHERE trainer_id = %s AND special_type_name = %s AND workout_date >= %s""",
+                (trainer_id, type_name, date.today()))
+            for w in future:
+                if workout_start(w) > datetime.now():
+                    blocked.append(type_name)
+                    break
+        if blocked:
+            error = ("אי אפשר להסיר את ההסמכה ל: " + ", ".join(blocked) +
+                     ". המאמן משובץ לאימון עתידי מהסוג הזה. קודם צריך להחליף את המאמן באימון.")
+        else:
+            for type_name in to_add:
+                db.insert("INSERT INTO Certifications (trainer_id, type_name) VALUES (%s, %s)",
+                          (trainer_id, type_name))
+            for type_name in to_remove:
+                db.execute("DELETE FROM Certifications WHERE trainer_id = %s AND type_name = %s",
+                           (trainer_id, type_name))
+            return redirect(url_for("manager_trainers", message="ההסמכות עודכנו."))
+
+    types = db.query("SELECT type_name FROM SpecialTypes ORDER BY type_name")
+    return render_template("manager_certifications.html", trainer=trainer, types=types,
+                           current=current, error=error)
+
+
+# ---------------------------------------------------------------
+# ממשק מנהל: סוגי אימונים מיוחדים
+# ---------------------------------------------------------------
+
+def read_special_type_form():
+    """קורא ובודק את שדות הטופס של סוג מיוחד. מחזיר (נתונים, שגיאה)."""
+    form = {
+        "type_name": request.form.get("type_name", "").strip(),
+        "difficulty": request.form.get("difficulty", ""),
+        "max_participants": request.form.get("max_participants", ""),
+        "registration_price": request.form.get("registration_price", ""),
+    }
+    try:
+        difficulty = int(form["difficulty"])
+        max_participants = int(form["max_participants"])
+        price = float(form["registration_price"])
+    except ValueError:
+        return form, "יש למלא את כל השדות במספרים."
+    if form["type_name"] == "":
+        return form, "יש למלא שם לסוג האימון."
+    if not 1 <= difficulty <= 5:
+        return form, "דרגת הקושי צריכה להיות בין 1 ל-5."
+    if max_participants < 1:
+        return form, "מספר המשתתפים המרבי צריך להיות לפחות 1."
+    if price < 0:
+        return form, "המחיר לא יכול להיות שלילי."
+    form["difficulty"], form["max_participants"], form["registration_price"] = \
+        difficulty, max_participants, price
+    return form, None
+
+
+@app.route("/manager/special-types", methods=["GET", "POST"])
+def manager_special_types():
+    if session.get("role") != "manager":
+        return redirect(url_for("login"))
+    error = None
+    form = {}
+    if request.method == "POST":
+        # יצירת סוג חדש
+        form, error = read_special_type_form()
+        if error is None:
+            if db.query_one("SELECT type_name FROM SpecialTypes WHERE type_name = %s",
+                            (form["type_name"],)):
+                error = "כבר קיים סוג אימון בשם הזה."
+            else:
+                db.insert(
+                    """INSERT INTO SpecialTypes (type_name, difficulty, max_participants, registration_price)
+                       VALUES (%s, %s, %s, %s)""",
+                    (form["type_name"], form["difficulty"], form["max_participants"],
+                     form["registration_price"]))
+                return redirect(url_for("manager_special_types",
+                                        message="הסוג נוסף. כדי לשבץ אותו צריך מאמן מוסמך."))
+
+    # לכל סוג: כמה מאמנים פעילים מוסמכים אליו
+    types = db.query(
+        """SELECT st.type_name, st.difficulty, st.max_participants, st.registration_price,
+                  COUNT(t.trainer_id) AS trainers_count
+           FROM SpecialTypes AS st
+           LEFT JOIN Certifications AS c ON c.type_name = st.type_name
+           LEFT JOIN Trainers AS t ON t.trainer_id = c.trainer_id AND t.removal_date IS NULL
+           GROUP BY st.type_name, st.difficulty, st.max_participants, st.registration_price
+           ORDER BY st.difficulty, st.type_name""")
+    return render_template("manager_special_types.html", types=types, form=form, error=error,
+                           message=request.args.get("message"))
+
+
+@app.route("/manager/special-types/<type_name>/edit", methods=["GET", "POST"])
+def edit_special_type(type_name):
+    if session.get("role") != "manager":
+        return redirect(url_for("login"))
+    special = db.query_one("SELECT type_name, difficulty, max_participants, registration_price "
+                           "FROM SpecialTypes WHERE type_name = %s", (type_name,))
+    if special is None:
+        abort(404)
+
+    error = None
+    if request.method == "POST":
+        form, error = read_special_type_form()
+        if error is None:
+            # אי אפשר להוריד את המקסימום מתחת למספר ההרשמות הפעילות באימון עתידי מהסוג הזה
+            rows = db.query(
+                """SELECT w.workout_date, w.start_time, COUNT(r.trainee_id) AS taken
+                   FROM Workouts AS w
+                   JOIN Registrations AS r
+                     ON r.day_of_week = w.day_of_week AND r.start_time = w.start_time
+                    AND r.workout_date = w.workout_date AND r.status = 'active'
+                   WHERE w.special_type_name = %s AND w.workout_date >= %s
+                   GROUP BY w.day_of_week, w.start_time, w.workout_date""",
+                (type_name, date.today()))
+            most_taken = 0
+            for w in rows:
+                if workout_start(w) > datetime.now() and w["taken"] > most_taken:
+                    most_taken = w["taken"]
+            if form["max_participants"] < most_taken:
+                error = (f"יש אימון עתידי מהסוג הזה עם {most_taken} נרשמים, "
+                         f"ולכן המקסימום לא יכול להיות נמוך מ-{most_taken}.")
+            else:
+                # שם הסוג הוא המפתח, ולכן לא משנים אותו (רק קושי, מקסימום ומחיר)
+                db.execute(
+                    """UPDATE SpecialTypes
+                       SET difficulty = %s, max_participants = %s, registration_price = %s
+                       WHERE type_name = %s""",
+                    (form["difficulty"], form["max_participants"], form["registration_price"],
+                     type_name))
+                return redirect(url_for("manager_special_types", message="הסוג עודכן."))
+        special.update({k: form[k] for k in ("difficulty", "max_participants", "registration_price")})
+    return render_template("manager_special_type_edit.html", special=special, error=error)
+
+
+# ---------------------------------------------------------------
+# ממשק מנהל: מחירי מסלולי המנוי
+# ---------------------------------------------------------------
+
+@app.route("/manager/plans", methods=["GET", "POST"])
+def manager_plans():
+    if session.get("role") != "manager":
+        return redirect(url_for("login"))
+    plans = db.query("SELECT plan_name, duration_months, price FROM SubscriptionPlans "
+                     "ORDER BY duration_months")
+    error = None
+    if request.method == "POST":
+        # לכל מסלול יש בטופס שדה מחיר בשם price_<שם המסלול>
+        new_prices = {}
+        for plan in plans:
+            try:
+                new_prices[plan["plan_name"]] = float(request.form.get("price_" + plan["plan_name"], ""))
+            except ValueError:
+                error = "יש להזין מחיר במספרים לכל מסלול."
+                break
+            if new_prices[plan["plan_name"]] <= 0:
+                error = "המחיר צריך להיות גדול מ-0."
+                break
+        if error is None:
+            for plan_name, price in new_prices.items():
+                db.execute("UPDATE SubscriptionPlans SET price = %s WHERE plan_name = %s",
+                           (price, plan_name))
+            return redirect(url_for("manager_plans",
+                                    message="המחירים עודכנו. רכישות קודמות נשארות במחיר ששולם."))
+    return render_template("manager_plans.html", plans=plans, error=error,
+                           message=request.args.get("message"))
+
+
+# ---------------------------------------------------------------
+# ממשק מנהל: לוח אימונים, שיבוץ אימון, החלפת מאמן או סוג
+# ---------------------------------------------------------------
+
+@app.route("/manager/workouts", methods=["GET", "POST"])
+def manager_workouts():
+    if session.get("role") != "manager":
+        return redirect(url_for("login"))
+
+    error = None
+    form = {}
+    if request.method == "POST":
+        # שיבוץ אימון חדש: מועד קבוע + תאריך + מאמן (+ סוג, אם המועד מיוחד)
+        form = {
+            "slot": request.form.get("slot", ""),               # למשל "2|18:00"
+            "workout_date": request.form.get("workout_date", ""),
+            "trainer_id": request.form.get("trainer_id", ""),
+            "special_type_name": request.form.get("special_type_name", ""),
+        }
+        error = add_workout(form)
+        if error is None:
+            return redirect(url_for("manager_workouts", message="האימון נקבע בלוח."))
+
+    # איזה שבוע להציג: ?date=YYYY-MM-DD (ברירת מחדל: השבוע הנוכחי)
+    try:
+        chosen = date.fromisoformat(request.args.get("date", ""))
+    except ValueError:
+        chosen = date.today()
+    sunday, saturday = week_range(chosen)
+    sql = WORKOUTS_SQL.format(where="WHERE w.workout_date BETWEEN %s AND %s")
+    workouts = [add_display_fields(w) for w in db.query(sql, (sunday, saturday))]
+    now = datetime.now()
+    for w in workouts:
+        w["is_future"] = workout_start(w) > now
+
+    slots = db.query("SELECT day_of_week, start_time, slot_type FROM FixedSlots "
+                     "ORDER BY day_of_week, start_time")
+    for s in slots:
+        s["time_text"] = time_to_text(s["start_time"])
+        s["day_name"] = DAY_NAMES[s["day_of_week"]]
+    types = db.query("SELECT type_name FROM SpecialTypes ORDER BY type_name")
+    return render_template("manager_workouts.html", workouts=workouts, slots=slots, types=types,
+                           trainers=get_active_trainers(), form=form, error=error,
+                           sunday=sunday, saturday=saturday,
+                           prev_week=(sunday - timedelta(days=7)).isoformat(),
+                           next_week=(sunday + timedelta(days=7)).isoformat(),
+                           message=request.args.get("message"))
+
+
+def add_workout(form):
+    """בודק ושומר אימון חדש. מחזיר הודעת שגיאה, או None אם נשמר."""
+    try:
+        day_text, time_text = form["slot"].split("|")
+        day_of_week = int(day_text)
+        workout_date = date.fromisoformat(form["workout_date"])
+    except ValueError:
+        return "יש לבחור מועד קבוע ותאריך."
+
+    slot = db.query_one("SELECT day_of_week, start_time, slot_type FROM FixedSlots "
+                        "WHERE day_of_week = %s AND start_time = %s", (day_of_week, time_text))
+    if slot is None:
+        return "המועד הקבוע לא נמצא."
+    if date_to_day_of_week(workout_date) != day_of_week:
+        return f"התאריך שנבחר הוא לא יום {DAY_NAMES[day_of_week]}."
+    start = datetime.combine(workout_date, datetime.min.time()) + slot["start_time"]
+    if start <= datetime.now():
+        return "אפשר לקבוע אימונים רק לעתיד."
+
+    # מועד רגיל: בלי סוג. מועד מיוחד: חייבים לבחור סוג
+    special_type_name = None
+    if slot["slot_type"] == "special":
+        special_type_name = form["special_type_name"]
+        if not special_type_name:
+            return "במועד מיוחד צריך לבחור סוג אימון מיוחד."
+
+    error = check_trainer_for_workout(form["trainer_id"], special_type_name)
+    if error:
+        return error
+    try:
+        db.insert(
+            """INSERT INTO Workouts (day_of_week, start_time, workout_date, trainer_id,
+                                     manager_id, special_type_name)
+               VALUES (%s, %s, %s, %s, %s, %s)""",
+            (day_of_week, time_text, workout_date, form["trainer_id"], session["user_id"],
+             special_type_name))
+    except mysql.connector.IntegrityError:
+        # המפתח (יום, שעה, תאריך) מבטיח לכל היותר אימון אחד במועד קבוע בכל תאריך
+        return "כבר נקבע אימון במועד הזה בתאריך הזה."
+    return None
+
+
+@app.route("/manager/workouts/edit", methods=["GET", "POST"])
+def edit_workout():
+    if session.get("role") != "manager":
+        return redirect(url_for("login"))
+    # האימון מזוהה לפי 3 שדות המפתח, שמגיעים ב-query string (GET) או בטופס (POST)
+    values = request.form if request.method == "POST" else request.args
+    try:
+        workout = get_workout(int(values.get("day_of_week", "")), values.get("start_time", ""),
+                              date.fromisoformat(values.get("workout_date", "")))
+    except ValueError:
+        workout = None
+    if workout is None:
+        return redirect(url_for("manager_workouts", message="האימון לא נמצא."))
+    if workout_start(workout) <= datetime.now():
+        return redirect(url_for("manager_workouts",
+                                message="אפשר לשנות רק אימונים עתידיים."))
+
+    current = db.query_one(
+        "SELECT trainer_id FROM Workouts WHERE day_of_week = %s AND start_time = %s AND workout_date = %s",
+        (workout["day_of_week"], workout["start_time"], workout["workout_date"]))
+    error = None
+    if request.method == "POST":
+        trainer_id = request.form.get("trainer_id", "")
+        new_type = workout["special_type_name"]
+        if workout["is_special"]:
+            new_type = request.form.get("special_type_name", "")
+            # שינוי סוג אפשרי רק כל עוד אין לאימון הרשמות פעילות
+            if new_type != workout["special_type_name"] and workout["taken"] > 0:
+                error = "אי אפשר לשנות את סוג האימון, כי יש לו הרשמות פעילות."
+        if error is None:
+            error = check_trainer_for_workout(trainer_id, new_type)
+        if error is None:
+            # שומרים את המנהל שביצע את השינוי (ולא את מי ששיבץ בהתחלה)
+            db.execute(
+                """UPDATE Workouts SET trainer_id = %s, special_type_name = %s, manager_id = %s
+                   WHERE day_of_week = %s AND start_time = %s AND workout_date = %s""",
+                (trainer_id, new_type, session["user_id"], workout["day_of_week"],
+                 workout["start_time"], workout["workout_date"]))
+            return redirect(url_for("manager_workouts", date=workout["date_iso"],
+                                    message="האימון עודכן. ההרשמות לאימון נשמרו."))
+
+    types = db.query("SELECT type_name FROM SpecialTypes ORDER BY type_name")
+    return render_template("manager_workout_edit.html", workout=workout, types=types,
+                           trainers=get_active_trainers(), current_trainer=current["trainer_id"],
+                           error=error)
+
+
+# ---------------------------------------------------------------
 # שגיאות
 # ---------------------------------------------------------------
+
+@app.errorhandler(404)
+def invalid_route(e):
+    # כתובת שלא קיימת (או פריט שלא נמצא): חוזרים לדף הבית
+    return redirect(url_for("homepage"))
+
 
 @app.errorhandler(mysql.connector.Error)
 def handle_db_error(e):

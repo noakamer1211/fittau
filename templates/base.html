@@ -20,6 +20,13 @@
             <a href="{{ url_for('my_workouts') }}">האימונים שלי</a>
             <a href="{{ url_for('subscription') }}">המנוי שלי</a>
             {% endif %}
+            {% if session['role'] == 'manager' %}
+            <a href="{{ url_for('manager_trainees') }}">משתמשים</a>
+            <a href="{{ url_for('manager_workouts') }}">לוח אימונים</a>
+            <a href="{{ url_for('manager_trainers') }}">מאמנים</a>
+            <a href="{{ url_for('manager_special_types') }}">סוגים מיוחדים</a>
+            <a href="{{ url_for('manager_plans') }}">מחירים</a>
+            {% endif %}
             <a href="{{ url_for('logout') }}">התנתקות</a>
         </nav>
         {% endif %}
