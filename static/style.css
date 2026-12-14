@@ -108,3 +108,29 @@ button {
     color: var(--orange);
     font-weight: bold;
 }
+
+.card.wide {
+    max-width: none;
+    margin-bottom: 20px;
+}
+
+/* טבלאות */
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+th, td {
+    padding: 8px;
+    border-bottom: 1px solid #ddd;
+    text-align: right;
+}
+
+th {
+    background-color: var(--light-purple);
+}
+
+td button {
+    margin-top: 0;
+    padding: 6px 14px;
+}

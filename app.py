@@ -1,6 +1,7 @@
 # app.py - הקובץ הראשי של אתר FITTAU (Flask).
 # כאן מוגדרים כל הדפים (routes) של האתר.
-from datetime import date, timedelta
+import calendar
+from datetime import date, datetime, timedelta
 
 import mysql.connector
 from flask import Flask, redirect, render_template, request, session, url_for
@@ -37,11 +38,9 @@ def homepage():
     if session["role"] == "manager":
         return render_template("manager_home.html")
 
-    # מתאמן: בודקים מחדש אם מנהל כבר אישר אותו (ייתכן שאושר מאז שהתחבר)
-    trainee = db.query_one(
-        "SELECT is_approved FROM Trainees WHERE trainee_id = %s",
-        (session["user_id"],))
-    return render_template("trainee_home.html", is_approved=trainee["is_approved"])
+    # מתאמן: מציגים את מצב המנוי שלו
+    return render_template("trainee_home.html",
+                           status=get_subscription_status(session["user_id"]))
 
 
 # ---------------------------------------------------------------
@@ -158,6 +157,148 @@ def check_registration(form):
     if taken_email:
         return "כתובת הדוא\"ל הזו כבר רשומה במערכת."
     return None
+
+
+# ---------------------------------------------------------------
+# מנוי: חישוב תקופות, סטטוס, רכישה והצהרת בריאות
+# ---------------------------------------------------------------
+
+def add_months(start, months):
+    """מחזיר את התאריך שנמצא months חודשים אחרי start (למשל 15.01 + 1 = 15.02).
+    אם אין יום כזה בחודש (למשל 31.01 + 1), לוקחים את היום האחרון בחודש."""
+    month_index = start.month - 1 + months
+    year = start.year + month_index // 12
+    month = month_index % 12 + 1
+    last_day = calendar.monthrange(year, month)[1]  # כמה ימים יש בחודש הזה
+    return date(year, month, min(start.day, last_day))
+
+
+def get_subscription_periods(trainee_id):
+    """מחשב את תקופת התוקף של כל מנוי שהמתאמן רכש, לפי סדר הרכישה.
+    הכלל: מנוי מתחיל ביום הרכישה, או ביום שאחרי סיום התקופה האחרונה שנרכשה
+    (המאוחר מביניהם). מנוי של N חודשים נגמר יום לפני אותו תאריך אחרי N חודשים."""
+    purchases = db.query(
+        """SELECT p.purchase_datetime, p.plan_name, p.amount_paid, s.duration_months
+           FROM SubscriptionPurchases AS p
+           JOIN SubscriptionPlans AS s ON p.plan_name = s.plan_name
+           WHERE p.trainee_id = %s
+           ORDER BY p.purchase_datetime""",
+        (trainee_id,))
+
+    periods = []
+    last_end = None  # סוף התקופה האחרונה שחושבה עד עכשיו
+    for p in purchases:
+        purchase_day = p["purchase_datetime"].date()
+        start = purchase_day
+        if last_end is not None and last_end >= purchase_day:
+            start = last_end + timedelta(days=1)  # ממשיך מיד אחרי המנוי הקודם
+        end = add_months(start, p["duration_months"]) - timedelta(days=1)
+        periods.append({"plan_name": p["plan_name"], "purchase_date": purchase_day,
+                        "amount_paid": p["amount_paid"], "start": start, "end": end})
+        last_end = end
+    return periods
+
+
+def get_subscription_status(trainee_id):
+    """מרכז את כל מה שצריך לדעת על המנוי של המתאמן היום."""
+    trainee = db.query_one(
+        """SELECT is_approved, health_declaration_signed
+           FROM Trainees WHERE trainee_id = %s""",
+        (trainee_id,))
+    today = date.today()
+    periods = get_subscription_periods(trainee_id)
+
+    # התקופה שמכסה את היום (אם יש), ותקופות שעוד לא התחילו
+    current = None
+    for period in periods:
+        if period["start"] <= today <= period["end"]:
+            current = period
+    future = [period for period in periods if period["start"] > today]
+
+    # מנוי "בתוקף" = יש תקופה שמכסה את היום, וגם הצהרת בריאות חתומה
+    is_valid = current is not None and trainee["health_declaration_signed"]
+    return {
+        "is_approved": trainee["is_approved"],
+        "health_signed": trainee["health_declaration_signed"],
+        "current": current,
+        "future": future,
+        "periods": periods,
+        "is_valid": is_valid,
+    }
+
+
+def has_valid_subscription(trainee_id):
+    """האם למתאמן יש היום מנוי בתוקף (תקופה פעילה + הצהרת בריאות חתומה)."""
+    return get_subscription_status(trainee_id)["is_valid"]
+
+
+def next_start_date(trainee_id):
+    """מאיזה תאריך יתחיל מנוי שיירכש עכשיו."""
+    periods = get_subscription_periods(trainee_id)
+    today = date.today()
+    if periods and periods[-1]["end"] >= today:
+        return periods[-1]["end"] + timedelta(days=1)
+    return today
+
+
+@app.route("/subscription")
+def subscription():
+    if session.get("role") != "trainee":
+        return redirect(url_for("login"))
+    trainee_id = session["user_id"]
+    plans = db.query("SELECT plan_name, duration_months, price FROM SubscriptionPlans "
+                     "ORDER BY duration_months")
+    # מחשבים לכל מסלול מתי יתחיל ויסתיים אם יירכש עכשיו, כדי להציג למתאמן
+    start = next_start_date(trainee_id)
+    for plan in plans:
+        plan["start"] = start
+        plan["end"] = add_months(start, plan["duration_months"]) - timedelta(days=1)
+    return render_template("subscription.html",
+                           status=get_subscription_status(trainee_id),
+                           plans=plans,
+                           message=request.args.get("message"),
+                           error=request.args.get("error"))
+
+
+@app.route("/subscription/buy", methods=["POST"])
+def buy_subscription():
+    if session.get("role") != "trainee":
+        return redirect(url_for("login"))
+    trainee_id = session["user_id"]
+
+    # רק מתאמן שמנהל אישר יכול לרכוש מנוי
+    trainee = db.query_one("SELECT is_approved FROM Trainees WHERE trainee_id = %s",
+                           (trainee_id,))
+    if not trainee["is_approved"]:
+        return redirect(url_for("subscription",
+                                error="אי אפשר לרכוש מנוי לפני אישור מנהל."))
+
+    plan = db.query_one("SELECT plan_name, price FROM SubscriptionPlans WHERE plan_name = %s",
+                        (request.form.get("plan_name"),))
+    if plan is None:
+        return redirect(url_for("subscription", error="מסלול לא קיים."))
+
+    # הסכום ששולם = המחיר של המסלול ברגע הרכישה (נשמר גם אם המחיר ישתנה אחר כך)
+    try:
+        db.insert(
+            """INSERT INTO SubscriptionPurchases (trainee_id, purchase_datetime, plan_name, amount_paid)
+               VALUES (%s, %s, %s, %s)""",
+            (trainee_id, datetime.now().replace(microsecond=0), plan["plan_name"], plan["price"]))
+    except mysql.connector.IntegrityError:
+        # המפתח הוא (מתאמן, תאריך ושעת רכישה), אז שתי רכישות באותה שנייה בדיוק
+        # (למשל לחיצה כפולה) נחסמות. הרכישה הראשונה כבר נשמרה.
+        return redirect(url_for("subscription", message="הרכישה כבר נקלטה."))
+    return redirect(url_for("subscription",
+                            message=f"רכשת מנוי {plan['plan_name']} בהצלחה!"))
+
+
+@app.route("/health-declaration", methods=["POST"])
+def sign_health_declaration():
+    if session.get("role") != "trainee":
+        return redirect(url_for("login"))
+    db.execute("UPDATE Trainees SET health_declaration_signed = TRUE WHERE trainee_id = %s",
+               (session["user_id"],))
+    return redirect(url_for("subscription", message="הצהרת הבריאות נחתמה. תודה!"))
 
 
 # ---------------------------------------------------------------

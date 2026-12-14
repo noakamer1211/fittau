@@ -15,6 +15,9 @@
         <nav>
             <span class="hello">שלום, {{ session['first_name'] }}</span>
             <a href="{{ url_for('homepage') }}">דף הבית</a>
+            {% if session['role'] == 'trainee' %}
+            <a href="{{ url_for('subscription') }}">המנוי שלי</a>
+            {% endif %}
             <a href="{{ url_for('logout') }}">התנתקות</a>
         </nav>
         {% endif %}

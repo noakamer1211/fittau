@@ -2,9 +2,14 @@
 {% block title %}דף הבית - FITTAU{% endblock %}
 {% block content %}
     <h1>שלום, {{ session['first_name'] }}!</h1>
-    {% if not is_approved %}
+    {% if not status.is_approved %}
         <p class="warning">הרישום שלך ממתין לאישור מנהל. אחרי האישור תוכל/י לרכוש מנוי ולהירשם לאימונים.</p>
+    {% elif status.is_valid %}
+        <p class="success">המנוי שלך בתוקף עד {{ status.current.end.strftime('%d.%m.%Y') }}.</p>
     {% else %}
-        <p>כאן יופיעו בהמשך: המנוי שלך, לוח האימונים וההרשמות שלך.</p>
+        <p class="warning">אין לך כרגע מנוי בתוקף. <a href="{{ url_for('subscription') }}">למסך המנוי</a></p>
+    {% endif %}
+    {% if not status.health_signed %}
+        <p class="warning">עוד לא חתמת על הצהרת בריאות. <a href="{{ url_for('subscription') }}">לחתימה</a></p>
     {% endif %}
 {% endblock %}
