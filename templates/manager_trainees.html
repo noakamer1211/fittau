@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}משתמשים ומנויים - FITTAU{% endblock %}
+{% block content %}
+    <h1>משתמשים ומנויים</h1>
+    {% if message %}<p class="success">{{ message }}</p>{% endif %}
+
+    {# --- מתאמנים שממתינים לאישור --- #}
+    <div class="card wide">
+        <h2>ממתינים לאישור ({{ pending|length }})</h2>
+        <table>
+            <tr><th>שם</th><th>ת"ז</th><th>דוא"ל</th><th>טלפון</th><th>נרשם ב-</th><th></th></tr>
+            {% for t in pending %}
+            <tr>
+                <td>{{ t.first_name }} {{ t.last_name }}</td>
+                <td>{{ t.trainee_id }}</td>
+                <td>{{ t.email }}</td>
+                <td>{{ t.phone }}</td>
+                <td>{{ t.registration_date.strftime('%d.%m.%Y') }}</td>
+                <td>
+                    <form method="post" action="{{ url_for('approve_trainee', trainee_id=t.trainee_id) }}">
+                        <button>אישור</button>
+                    </form>
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6">אין מתאמנים שממתינים לאישור.</td></tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    {# --- כל המתאמנים המאושרים ומצב המנוי שלהם --- #}
+    <div class="card wide">
+        <h2>פרטי מנויים ({{ trainees|length }} מתאמנים מאושרים)</h2>
+        <table>
+            <tr><th>שם</th><th>ת"ז</th><th>דוא"ל</th><th>טלפון</th><th>הצהרת בריאות</th><th>מנוי נוכחי</th><th>סטטוס</th></tr>
+            {% for t in trainees %}
+            <tr>
+                <td>{{ t.first_name }} {{ t.last_name }}</td>
+                <td>{{ t.trainee_id }}</td>
+                <td>{{ t.email }}</td>
+                <td>{{ t.phone }}</td>
+                <td>{% if t.health_declaration_signed %}חתומה{% else %}לא חתומה{% endif %}</td>
+                <td>
+                    {% if t.status.current %}
+                        {{ t.status.current.plan_name }}, עד {{ t.status.current.end.strftime('%d.%m.%Y') }}
+                    {% else %}
+                        אין
+                    {% endif %}
+                </td>
+                <td>{% if t.status.is_valid %}<span class="success">בתוקף</span>{% else %}<span class="warning">לא בתוקף</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+{% endblock %}

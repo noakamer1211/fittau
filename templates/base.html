@@ -18,14 +18,21 @@
     {% if session.get('user_id') %}
     <nav class="topnav" aria-label="ניווט ראשי">
         <ul>
+            {% set ep = request.endpoint %}
             {% if session['role'] == 'trainee' %}
-            <li><a href="{{ url_for('homepage') }}"
-                   {% if request.endpoint == 'homepage' %}aria-current="page"{% endif %}>בית</a></li>
-            <li><a href="{{ url_for('subscription') }}"
-                   {% if request.endpoint == 'subscription' %}aria-current="page"{% endif %}>המנוי שלי</a></li>
+            <li><a href="{{ url_for('homepage') }}" {% if ep == 'homepage' %}aria-current="page"{% endif %}>בית</a></li>
+            <li><a href="{{ url_for('schedule') }}" {% if ep == 'schedule' %}aria-current="page"{% endif %}>לוח אימונים</a></li>
+            <li><a href="{{ url_for('my_workouts') }}" {% if ep == 'my_workouts' %}aria-current="page"{% endif %}>האימונים שלי</a></li>
+            <li><a href="{{ url_for('subscription') }}" {% if ep == 'subscription' %}aria-current="page"{% endif %}>המנוי שלי</a></li>
             {% elif session['role'] == 'manager' %}
-            <li><a href="{{ url_for('homepage') }}"
-                   {% if request.endpoint == 'homepage' %}aria-current="page"{% endif %}>ממשק מנהל</a></li>
+            {# דף עריכה מסמן בניווט את הרשימה שהוא שייך אליה #}
+            <li><a href="{{ url_for('homepage') }}" {% if ep == 'homepage' %}aria-current="page"{% endif %}>ממשק מנהל</a></li>
+            <li><a href="{{ url_for('manager_trainees') }}" {% if ep == 'manager_trainees' %}aria-current="page"{% endif %}>משתמשים</a></li>
+            <li><a href="{{ url_for('manager_workouts') }}" {% if ep in ['manager_workouts', 'edit_workout'] %}aria-current="page"{% endif %}>לוח אימונים</a></li>
+            <li><a href="{{ url_for('manager_trainers') }}" {% if ep in ['manager_trainers', 'trainer_certifications'] %}aria-current="page"{% endif %}>מאמנים</a></li>
+            <li><a href="{{ url_for('manager_special_types') }}" {% if ep in ['manager_special_types', 'edit_special_type'] %}aria-current="page"{% endif %}>סוגים מיוחדים</a></li>
+            <li><a href="{{ url_for('manager_plans') }}" {% if ep == 'manager_plans' %}aria-current="page"{% endif %}>מחירים</a></li>
+            <li><a href="{{ url_for('manager_reports') }}" {% if ep == 'manager_reports' %}aria-current="page"{% endif %}>דוחות</a></li>
             {% endif %}
         </ul>
     </nav>

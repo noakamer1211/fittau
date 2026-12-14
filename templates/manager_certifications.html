@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}הסמכות - FITTAU{% endblock %}
+{% block content %}
+    <div class="card">
+        <h1>הסמכות של {{ trainer.first_name }} {{ trainer.last_name }}</h1>
+        {% if error %}<p class="error">{{ error }}</p>{% endif %}
+        <p>סמן/י את סוגי האימונים המיוחדים שהמאמן מוסמך להעביר:</p>
+        <form method="post" action="{{ url_for('trainer_certifications', trainer_id=trainer.trainer_id) }}">
+            {% for t in types %}
+            <label class="checkbox">
+                <input type="checkbox" name="types" value="{{ t.type_name }}"
+                       {% if t.type_name in current %}checked{% endif %}>
+                {{ t.type_name }}
+            </label>
+            {% endfor %}
+            <button>שמירה</button>
+        </form>
+        <p><a href="{{ url_for('manager_trainers') }}">חזרה למאמנים</a></p>
+    </div>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}סוגי אימונים מיוחדים - FITTAU{% endblock %}
+{% block content %}
+    <h1>סוגי אימונים מיוחדים</h1>
+    {% if message %}<p class="success">{{ message }}</p>{% endif %}
+    {% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+    <div class="card wide">
+        <table>
+            <tr><th>סוג</th><th>דרגת קושי</th><th>מקסימום משתתפים</th><th>מחיר הרשמה בתשלום</th><th>מאמנים פעילים מוסמכים</th><th></th></tr>
+            {% for t in types %}
+            <tr>
+                <td>{{ t.type_name }}</td>
+                <td>{{ t.difficulty }}/5</td>
+                <td>{{ t.max_participants }}</td>
+                <td>{{ t.registration_price }} ₪</td>
+                <td>{% if t.trainers_count == 0 %}<span class="warning">אין (אי אפשר לשבץ)</span>{% else %}{{ t.trainers_count }}{% endif %}</td>
+                <td><a href="{{ url_for('edit_special_type', type_name=t.type_name) }}">עדכון</a></td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    {# --- יצירת סוג חדש --- #}
+    <div class="card">
+        <h2>סוג חדש</h2>
+        <form method="post" action="{{ url_for('manager_special_types') }}">
+            <label>שם הסוג
+                <input type="text" name="type_name" value="{{ form.type_name or '' }}" required>
+            </label>
+            <label>דרגת קושי (1 עד 5)
+                <input type="number" name="difficulty" min="1" max="5" value="{{ form.difficulty or '' }}" required>
+            </label>
+            <label>מקסימום משתתפים
+                <input type="number" name="max_participants" min="1" value="{{ form.max_participants or '' }}" required>
+            </label>
+            <label>מחיר להרשמה בתשלום (₪)
+                <input type="number" name="registration_price" min="0" step="0.01" value="{{ form.registration_price or '' }}" required>
+            </label>
+            <button>יצירה</button>
+        </form>
+    </div>
+{% endblock %}

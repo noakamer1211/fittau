@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}דוחות - FITTAU{% endblock %}
+{% block content %}
+    <h1>דוחות</h1>
+
+    {# --- מספרים כלליים --- #}
+    <div class="card wide">
+        <h2>מנויים היום</h2>
+        <table>
+            <tr><th>מנויים פעילים (מנוי בתוקף)</th><th>מתאמנים מאושרים בלי מנוי בתוקף</th><th>ממתינים לאישור</th></tr>
+            <tr><td>{{ summary.active }}</td><td>{{ summary.inactive }}</td><td>{{ summary.pending }}</td></tr>
+        </table>
+    </div>
+
+    {# --- דוח 1: הכנסות --- #}
+    <div class="card wide">
+        <h2>דוח 1: הכנסות לפי חודש</h2>
+        <p>מנויים לפי חודש הרכישה. תשלומים נוספים לפי חודש האימון, כולל הרשמות שבוטלו (התשלום לא מוחזר).</p>
+        <table>
+            <tr><th>חודש</th><th>רכישות מנוי</th><th>הכנסות ממנויים</th><th>הרשמות בתשלום</th><th>הכנסות נוספות</th><th>סה"כ</th></tr>
+            {% for row in income_rows %}
+            <tr>
+                <td>{{ row.month_text }}</td>
+                <td>{{ row.purchases }}</td>
+                <td>{{ row.subscriptions }} ₪</td>
+                <td>{{ row.paid_registrations }}</td>
+                <td>{{ row.extra }} ₪</td>
+                <td><strong>{{ row.total }} ₪</strong></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6">אין עדיין הכנסות.</td></tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    {# --- דוח 2: הרשמות וביטולים --- #}
+    <div class="card wide">
+        <h2>דוח 2: הרשמות וביטולים לפי חודש האימון</h2>
+        <p>כולל הרשמות לאימונים עתידיים שכבר נקבעו.</p>
+        <table>
+            <tr><th>חודש</th><th>הרשמות פעילות</th><th>ביטולים</th><th>אחוז ביטולים</th></tr>
+            {% for row in registrations %}
+            <tr>
+                <td>{{ row.month_text }}</td>
+                <td>{{ row.active_count }}</td>
+                <td>{{ row.cancelled_count }}</td>
+                <td>{{ row.cancel_percent }}%</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4">אין עדיין הרשמות.</td></tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    {# --- דוח 3: תפוסה לפי מועד קבוע --- #}
+    <div class="card wide">
+        <h2>דוח 3: תפוסה לפי מועד קבוע</h2>
+        <p>רק אימונים שכבר התקיימו, לפי הרשמות פעילות, כולל אימונים שאף אחד לא נרשם אליהם. מהמבוקש ביותר למבוקש פחות.</p>
+        <table>
+            <tr><th>יום</th><th>שעה</th><th>סוג</th><th>אימונים שהתקיימו</th><th>ממוצע משתתפים לאימון</th></tr>
+            {% for s in occupancy %}
+            <tr>
+                <td>{{ s.day_name }}</td>
+                <td>{{ s.time_text }}</td>
+                <td>{% if s.slot_type == 'special' %}מיוחד{% else %}רגיל{% endif %}</td>
+                <td>{{ s.workouts }}</td>
+                <td>{{ s.average }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5">עוד לא התקיימו אימונים.</td></tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    {# --- דוח 4: פעילות מאמנים --- #}
+    <div class="card wide">
+        <h2>דוח 4: פעילות מאמנים</h2>
+        <p>אימונים שכל מאמן העביר בפועל, וההרשמות הפעילות אליהם. ממוין לפי סך האימונים.</p>
+        <table>
+            <tr><th>מאמן</th><th>אימונים רגילים</th><th>הרשמות לרגילים</th><th>אימונים מיוחדים</th><th>הרשמות למיוחדים</th><th>סה"כ אימונים</th></tr>
+            {% for t in trainer_rows %}
+            <tr>
+                <td>{{ t.name }}</td>
+                <td>{{ t.regular }}</td>
+                <td>{{ t.regular_regs }}</td>
+                <td>{{ t.special }}</td>
+                <td>{{ t.special_regs }}</td>
+                <td><strong>{{ t.total }}</strong></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6">עוד לא התקיימו אימונים.</td></tr>
+            {% endfor %}
+        </table>
+    </div>
+{% endblock %}
