@@ -65,6 +65,8 @@ body {
     min-height: 100vh;
     display: flex;
     flex-direction: column;
+    /* רשת ביטחון: שום דבר לא יכול להרחיב את הדף מעבר לרוחב המסך */
+    overflow-x: clip;
 }
 
 main {

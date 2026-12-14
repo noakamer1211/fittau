@@ -1,9 +1,5 @@
 {% extends "base.html" %}
-{% block title %}דף הבית - FITTAU    {# קישורים לממשק המתאמן #}
-    <p><a href="{{ url_for('schedule') }}">לוח אימונים</a> |
-       <a href="{{ url_for('my_workouts') }}">האימונים שלי</a> |
-       <a href="{{ url_for('subscription') }}">המנוי שלי</a></p>
-{% endblock %}
+{% block title %}דף הבית - FITTAU{% endblock %}
 {% block content %}
     <h1>שלום, {{ session['first_name'] }}!</h1>
     {% if not status.is_approved %}
