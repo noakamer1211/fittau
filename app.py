@@ -31,9 +31,9 @@ Session(app)
 
 @app.route("/")
 def homepage():
-    # מי שלא מחובר עובר לדף ההתחברות
+    # מי שלא מחובר רואה את דף הנחיתה של הסטודיו
     if not session.get("user_id"):
-        return redirect(url_for("login"))
+        return landing()
 
     if session["role"] == "manager":
         # כמה מתאמנים ממתינים לאישור, כדי להציג בכרטיס של אישור משתמשים
@@ -43,6 +43,17 @@ def homepage():
     # מתאמן: מציגים את מצב המנוי שלו
     return render_template("trainee_home.html",
                            status=get_subscription_status(session["user_id"]))
+
+
+def landing():
+    """דף הנחיתה: מה שמבקר שלא מחובר רואה. מציג את הסטודיו, סוגי האימונים והמחירים מה-DB."""
+    special_types = db.query("SELECT type_name, difficulty FROM SpecialTypes "
+                             "ORDER BY difficulty, type_name")
+    plans = db.query("SELECT plan_name, duration_months, price FROM SubscriptionPlans "
+                     "ORDER BY duration_months")
+    trainers = db.query_one("SELECT COUNT(*) AS amount FROM Trainers WHERE removal_date IS NULL")
+    return render_template("landing.html", special_types=special_types, plans=plans,
+                           trainers_count=trainers["amount"])
 
 
 # ---------------------------------------------------------------
@@ -82,7 +93,7 @@ def login():
 @app.route("/logout")
 def logout():
     session.clear()  # מוחק את כל הפרטים של המשתמש המחובר
-    return redirect(url_for("login"))
+    return redirect(url_for("homepage"))  # חוזרים לדף הנחיתה
 
 
 # ---------------------------------------------------------------

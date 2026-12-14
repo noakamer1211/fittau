@@ -481,3 +481,147 @@ td button {
         animation: none !important;
     }
 }
+
+/* =========================================================
+   13. דף הנחיתה
+   ========================================================= */
+/* מסך הפתיחה: אם יש תמונה בקובץ static/images/hero.jpg היא מוצגת מתחת לשכבה כהה.
+   אם אין תמונה, רואים רק את המעבר הכהה. */
+.hero {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 70vh;
+    padding: var(--s-7) var(--s-4);
+    border-radius: var(--r-hero);
+    background-color: var(--text);
+    background-image:
+        linear-gradient(rgba(0, 0, 0, .45), rgba(0, 0, 0, .45)),
+        url("../images/hero.jpg"),
+        linear-gradient(135deg, #2B2B2B, var(--text));
+    background-size: cover;
+    background-position: center;
+    color: var(--text-inverse);
+    text-align: center;
+}
+
+.hero-title {
+    font-family: var(--font-logo);
+    font-size: 72px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    color: var(--text-inverse);
+    margin: 0 0 var(--s-4);
+}
+
+.hero-text {
+    max-width: 60ch;
+    margin: 0 auto var(--s-6);
+    font-size: var(--fs-18);
+}
+
+.hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--s-3);
+}
+
+/* צ'יפים של סוגי האימונים */
+.chips {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 var(--s-5);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--s-3);
+}
+
+.chip {
+    border: 4px solid var(--text);
+    border-radius: var(--r-pill);
+    padding: var(--s-2) var(--s-5);
+    font-size: var(--fs-18);
+    font-weight: 700;
+}
+
+.chip-note {
+    font-size: var(--fs-14);
+    font-weight: 400;
+    color: var(--text-muted);
+}
+
+.center { text-align: center; margin-inline: auto; }
+.muted  { color: var(--text-muted); }
+
+/* כרטיסי "איך זה עובד" ומחירים: עמודה אחת בטלפון, 3 בטור במחשב */
+.steps {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--s-4);
+}
+
+.steps .card {
+    max-width: none;
+    margin: 0;
+}
+
+.step h3 {
+    direction: rtl;
+    font-size: var(--fs-24);
+    margin: var(--s-3) 0;
+}
+
+.step-num {
+    font-family: var(--font-display);
+    font-size: var(--fs-32);
+    font-weight: 800;
+}
+
+.price {
+    font-family: var(--font-display);
+    font-size: var(--fs-44);
+    font-weight: 800;
+    margin: 0;
+}
+
+/* אזור הסיום השחור */
+.cta {
+    margin-top: var(--s-8);
+    padding: var(--s-8) var(--s-4);
+    border-radius: var(--r-hero);
+    background: var(--text);
+    color: var(--text-inverse);
+    text-align: center;
+}
+
+.cta-title {
+    font-family: var(--font-display);
+    font-size: var(--fs-44);
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: -1px;
+    color: var(--text-inverse);
+    margin: 0 0 var(--s-6);
+}
+
+/* כפתור משני על רקע שחור: מסגרת ולבן */
+.btn-inverse {
+    border-color: var(--text-inverse);
+    color: var(--text-inverse);
+}
+
+.btn-inverse:hover {
+    background: var(--text-inverse);
+    color: var(--text);
+}
+
+@media (min-width: 768px) {
+    .hero-title { font-size: 128px; }
+    .steps { grid-template-columns: repeat(3, 1fr); }
+    /* 2 מסלולי מנוי: שתי עמודות במרכז */
+    .steps.plans { grid-template-columns: repeat(2, 1fr); max-width: 760px; margin: 0 auto; }
+    .cta-title { font-size: var(--fs-88); }
+}

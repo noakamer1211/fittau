@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}FITTAU - סטודיו קרוספיט{% endblock %}
+{% block content %}
+    {# --- מסך פתיחה: תמונה (static/images/hero.jpg) עם שכבה כהה, שם הסטודיו ושני כפתורים --- #}
+    <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-content">
+            <h1 id="hero-title" class="hero-title">FITTAU</h1>
+            <p class="hero-text">סטודיו קרוספיט. אימונים קבוצתיים עם מאמנים מוסמכים, ולוח שבועי שנרשמים אליו אונליין.</p>
+            <div class="hero-actions">
+                <a href="{{ url_for('register') }}" class="btn btn-glass">להרשמה לסטודיו</a>
+                <a href="{{ url_for('login') }}" class="btn btn-glass">כניסה למנויים</a>
+            </div>
+        </div>
+    </section>
+
+    {# --- סוגי האימונים (מגיעים מהטבלה SpecialTypes) --- #}
+    <h2 class="section-title">The Classes</h2>
+    <ul class="chips" aria-label="סוגי האימונים">
+        <li class="chip">אימון קבוצתי</li>
+        {% for t in special_types %}
+        <li class="chip">{{ t.type_name }} <span class="chip-note">קושי {{ t.difficulty }}/5</span></li>
+        {% endfor %}
+    </ul>
+    <p class="center muted">אימון רגיל עד 20 משתתפים, 60 דקות. {{ trainers_count }} מאמנים בצוות.</p>
+
+    {# --- איך זה עובד: 3 שלבים --- #}
+    <h2 class="section-title">How It Works</h2>
+    <div class="steps">
+        <div class="card step">
+            <span class="step-num">01</span>
+            <h3>נרשמים לאתר</h3>
+            <p>ממלאים פרטים, ומנהל הסטודיו מאשר את הרישום.</p>
+        </div>
+        <div class="card step">
+            <span class="step-num">02</span>
+            <h3>רוכשים מנוי</h3>
+            <p>חודשי או שנתי, וחותמים על הצהרת בריאות.</p>
+        </div>
+        <div class="card step">
+            <span class="step-num">03</span>
+            <h3>בוחרים אימון</h3>
+            <p>עד 3 אימונים רגילים בשבוע, ו-2 אימונים מיוחדים בחודש בלי תשלום נוסף.</p>
+        </div>
+    </div>
+
+    {# --- מחירים (מגיעים מהטבלה SubscriptionPlans) --- #}
+    <h2 class="section-title">Membership</h2>
+    <div class="steps plans">
+        {% for plan in plans %}
+        <div class="card step">
+            <h3>מנוי {{ plan.plan_name }}</h3>
+            <p class="price num">{{ plan.price|int }} ₪</p>
+            <p class="muted">ל-{{ plan.duration_months }} {% if plan.duration_months == 1 %}חודש{% else %}חודשים{% endif %}</p>
+        </div>
+        {% endfor %}
+    </div>
+
+    {# --- סיום: אזור שחור עם קריאה לפעולה --- #}
+    <section class="cta">
+        <h2 class="cta-title">Let's Move</h2>
+        <a href="{{ url_for('register') }}" class="btn btn-secondary btn-inverse">להרשמה</a>
+    </section>
+{% endblock %}
