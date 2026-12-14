@@ -12,8 +12,4 @@
     {% if not status.health_signed %}
         <p class="warning">עוד לא חתמת על הצהרת בריאות. <a href="{{ url_for('subscription') }}">לחתימה</a></p>
     {% endif %}
-    {# קישורים לממשק המתאמן #}
-    <p><a href="{{ url_for('schedule') }}">לוח אימונים</a> |
-       <a href="{{ url_for('my_workouts') }}">האימונים שלי</a> |
-       <a href="{{ url_for('subscription') }}">המנוי שלי</a></p>
 {% endblock %}
