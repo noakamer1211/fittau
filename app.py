@@ -40,9 +40,10 @@ def homepage():
         pending = db.query_one("SELECT COUNT(*) AS amount FROM Trainees WHERE is_approved = FALSE")
         return render_template("manager_home.html", pending_count=pending["amount"])
 
-    # מתאמן: מציגים את מצב המנוי שלו
-    return render_template("trainee_home.html",
-                           status=get_subscription_status(session["user_id"]))
+    # מתאמן: דף אחד עם כל החלקים (לוח אימונים, האימונים שלי, המנוי שלי).
+    # section אומר באיזה חלק להציג את ההודעה שהגיעה אחרי פעולה
+    return trainee_home(session["user_id"], request.args.get("section"),
+                        request.args.get("message"), request.args.get("error"))
 
 
 def landing():
@@ -254,23 +255,29 @@ def next_start_date(trainee_id):
     return today
 
 
-@app.route("/subscription")
-def subscription():
-    if session.get("role") != "trainee":
-        return redirect(url_for("login"))
-    trainee_id = session["user_id"]
+def get_plans_to_buy(trainee_id):
+    """מסלולי המנוי, ולכל מסלול מתי יתחיל ויסתיים אם יירכש עכשיו."""
     plans = db.query("SELECT plan_name, duration_months, price FROM SubscriptionPlans "
                      "ORDER BY duration_months")
-    # מחשבים לכל מסלול מתי יתחיל ויסתיים אם יירכש עכשיו, כדי להציג למתאמן
     start = next_start_date(trainee_id)
     for plan in plans:
         plan["start"] = start
         plan["end"] = add_months(start, plan["duration_months"]) - timedelta(days=1)
-    return render_template("subscription.html",
-                           status=get_subscription_status(trainee_id),
-                           plans=plans,
-                           message=request.args.get("message"),
-                           error=request.args.get("error"))
+    return plans
+
+
+def trainee_page(section, message=None, error=None):
+    """מחזיר את המתאמן לדף שלו, ישר לחלק המבוקש (עוגן #), עם הודעה בתוך אותו חלק."""
+    return redirect(url_for("homepage", section=section, message=message, error=error,
+                            _anchor=section))
+
+
+@app.route("/subscription")
+def subscription():
+    # "המנוי שלי" הוא חלק בדף המתאמן
+    if session.get("role") != "trainee":
+        return redirect(url_for("login"))
+    return trainee_page("subscription")
 
 
 @app.route("/subscription/buy", methods=["POST"])
@@ -283,13 +290,12 @@ def buy_subscription():
     trainee = db.query_one("SELECT is_approved FROM Trainees WHERE trainee_id = %s",
                            (trainee_id,))
     if not trainee["is_approved"]:
-        return redirect(url_for("subscription",
-                                error="אי אפשר לרכוש מנוי לפני אישור מנהל."))
+        return trainee_page("subscription", error="אי אפשר לרכוש מנוי לפני אישור מנהל.")
 
     plan = db.query_one("SELECT plan_name, price FROM SubscriptionPlans WHERE plan_name = %s",
                         (request.form.get("plan_name"),))
     if plan is None:
-        return redirect(url_for("subscription", error="מסלול לא קיים."))
+        return trainee_page("subscription", error="מסלול לא קיים.")
 
     # הסכום ששולם = המחיר של המסלול ברגע הרכישה (נשמר גם אם המחיר ישתנה אחר כך)
     try:
@@ -300,9 +306,8 @@ def buy_subscription():
     except mysql.connector.IntegrityError:
         # המפתח הוא (מתאמן, תאריך ושעת רכישה), אז שתי רכישות באותה שנייה בדיוק
         # (למשל לחיצה כפולה) נחסמות. הרכישה הראשונה כבר נשמרה.
-        return redirect(url_for("subscription", message="הרכישה כבר נקלטה."))
-    return redirect(url_for("subscription",
-                            message=f"רכשת מנוי {plan['plan_name']} בהצלחה!"))
+        return trainee_page("subscription", message="הרכישה כבר נקלטה.")
+    return trainee_page("subscription", message=f"רכשת מנוי {plan['plan_name']} בהצלחה!")
 
 
 @app.route("/health-declaration", methods=["POST"])
@@ -311,7 +316,7 @@ def sign_health_declaration():
         return redirect(url_for("login"))
     db.execute("UPDATE Trainees SET health_declaration_signed = TRUE WHERE trainee_id = %s",
                (session["user_id"],))
-    return redirect(url_for("subscription", message="הצהרת הבריאות נחתמה. תודה!"))
+    return trainee_page("subscription", message="הצהרת הבריאות נחתמה. תודה!")
 
 
 # ---------------------------------------------------------------
@@ -486,16 +491,14 @@ def check_registration_rules(trainee_id, workout):
 
 @app.route("/schedule")
 def schedule():
+    # "לוח אימונים" הוא חלק בדף המתאמן
     if session.get("role") != "trainee":
         return redirect(url_for("login"))
-    trainee_id = session["user_id"]
+    return trainee_page("schedule")
 
-    # בלי מנוי בתוקף לא רואים את הלוח (לפי המטלה, גם צפייה בלוח דורשת מנוי בתוקף).
-    # מציגים למתאמן בדיוק מה חסר לו: אישור מנהל, הצהרת בריאות או מנוי פעיל
-    status = get_subscription_status(trainee_id)
-    if not status["is_valid"]:
-        return render_template("trainee_schedule.html", has_subscription=False, days=[],
-                               status=status, error=request.args.get("error"))
+
+def get_schedule_days(trainee_id):
+    """האימונים בחלון ההרשמה, מקובצים לפי יום. נקרא רק למתאמן עם מנוי בתוקף."""
 
     now = datetime.now()
     today = now.date()
@@ -525,11 +528,7 @@ def schedule():
                          "day_name": workout["day_name"], "workouts": []})
         days[-1]["workouts"].append(workout)
 
-    free_left = MONTHLY_FREE_SPECIALS - count_free_specials(trainee_id, today)
-    return render_template("trainee_schedule.html", has_subscription=True, days=days,
-                           free_left=max(free_left, 0),
-                           message=request.args.get("message"),
-                           error=request.args.get("error"))
+    return days
 
 
 @app.route("/schedule/register", methods=["POST"])
@@ -540,11 +539,11 @@ def register_workout():
 
     workout = read_workout_from_form()
     if workout is None:
-        return redirect(url_for("schedule", error="האימון לא נמצא."))
+        return trainee_page("schedule", error="האימון לא נמצא.")
 
     error, price = check_registration_rules(trainee_id, workout)
     if error:
-        return redirect(url_for("schedule", error=error))
+        return trainee_page("schedule", error=error)
 
     # אימון מיוחד בתשלום: קודם מציגים את המחיר ומבקשים אישור תשלום
     if price > 0 and request.form.get("confirm_payment") != "yes":
@@ -560,25 +559,25 @@ def register_workout():
              workout["workout_date"], price))
     except mysql.connector.IntegrityError:
         # לחיצה כפולה: ההרשמה הראשונה כבר נשמרה
-        return redirect(url_for("my_workouts", message="ההרשמה כבר נקלטה."))
+        return trainee_page("my-workouts", message="ההרשמה כבר נקלטה.")
 
     if price > 0:
         message = f"נרשמת לאימון ושילמת {price} ₪."
     else:
         message = "נרשמת לאימון בהצלחה!"
-    return redirect(url_for("my_workouts", message=message))
+    return trainee_page("my-workouts", message=message)
 
 
 @app.route("/my-workouts")
 def my_workouts():
+    # "האימונים שלי" הוא חלק בדף המתאמן
     if session.get("role") != "trainee":
         return redirect(url_for("login"))
+    return trainee_page("my-workouts")
 
-    # לפי המטלה, פעולות הקשורות לאימונים (כולל צפייה בהרשמות) רק עם מנוי בתוקף
-    status = get_subscription_status(session["user_id"])
-    if not status["is_valid"]:
-        return render_template("trainee_workouts.html", has_subscription=False,
-                               status=status, upcoming=[], past=[], cancelled=[])
+
+def get_my_registrations(trainee_id):
+    """ההרשמות של המתאמן, מחולקות ל-3 רשימות. נקרא רק למתאמן עם מנוי בתוקף."""
 
     rows = db.query(
         """SELECT r.day_of_week, r.start_time, r.workout_date, r.status, r.amount_paid,
@@ -591,7 +590,7 @@ def my_workouts():
            JOIN Trainers AS t ON w.trainer_id = t.trainer_id
            WHERE r.trainee_id = %s
            ORDER BY r.workout_date, r.start_time""",
-        (session["user_id"],))
+        (trainee_id,))
 
     # מחלקים ל-3 רשימות: אימונים קרובים (אפשר לבטל), אימונים שעברו, והרשמות שבוטלו
     now = datetime.now()
@@ -609,10 +608,23 @@ def my_workouts():
         else:
             past.append(r)
     past.reverse()  # האימון האחרון שהיה מופיע ראשון
-    return render_template("trainee_workouts.html", has_subscription=True, upcoming=upcoming, past=past,
-                           cancelled=cancelled,
-                           message=request.args.get("message"),
-                           error=request.args.get("error"))
+    return upcoming, past, cancelled
+
+
+def trainee_home(trainee_id, section, message, error):
+    """דף המתאמן: שם וסטטוס למעלה, ומתחת לוח אימונים, האימונים שלי והמנוי שלי.
+    לפי המטלה, לוח האימונים וההרשמות מוצגים רק למי שיש לו מנוי בתוקף."""
+    status = get_subscription_status(trainee_id)
+    days, upcoming, past, cancelled, free_left = [], [], [], [], 0
+    if status["is_valid"]:
+        days = get_schedule_days(trainee_id)
+        upcoming, past, cancelled = get_my_registrations(trainee_id)
+        free_left = max(MONTHLY_FREE_SPECIALS - count_free_specials(trainee_id, date.today()), 0)
+    return render_template("trainee_home.html", status=status,
+                           plans=get_plans_to_buy(trainee_id),
+                           days=days, free_left=free_left,
+                           upcoming=upcoming, past=past, cancelled=cancelled,
+                           section=section, message=message, error=error)
 
 
 @app.route("/my-workouts/cancel", methods=["POST"])
@@ -623,20 +635,20 @@ def cancel_workout():
 
     # ביטול הרשמה הוא פעולה הקשורה לאימונים, ולכן דורש מנוי בתוקף
     if not has_valid_subscription(trainee_id):
-        return redirect(url_for("my_workouts"))
+        return trainee_page("my-workouts")
 
     workout = read_workout_from_form()
     if workout is None:
-        return redirect(url_for("my_workouts", error="האימון לא נמצא."))
+        return trainee_page("my-workouts", error="האימון לא נמצא.")
 
     registration = db.query_one(
         """SELECT status, amount_paid FROM Registrations
            WHERE trainee_id = %s AND day_of_week = %s AND start_time = %s AND workout_date = %s""",
         (trainee_id, workout["day_of_week"], workout["start_time"], workout["workout_date"]))
     if registration is None or registration["status"] != "active":
-        return redirect(url_for("my_workouts", error="אין לך הרשמה פעילה לאימון הזה."))
+        return trainee_page("my-workouts", error="אין לך הרשמה פעילה לאימון הזה.")
     if workout_start(workout) <= datetime.now():
-        return redirect(url_for("my_workouts", error="אי אפשר לבטל אימון שכבר התחיל."))
+        return trainee_page("my-workouts", error="אי אפשר לבטל אימון שכבר התחיל.")
 
     # ביטול מבקש אישור לפני שהוא מתבצע (בלי JavaScript: עמוד אישור נפרד)
     if request.form.get("confirm_cancel") != "yes":
@@ -648,7 +660,7 @@ def cancel_workout():
         """UPDATE Registrations SET status = 'cancelled'
            WHERE trainee_id = %s AND day_of_week = %s AND start_time = %s AND workout_date = %s""",
         (trainee_id, workout["day_of_week"], workout["start_time"], workout["workout_date"]))
-    return redirect(url_for("my_workouts", message="ההרשמה בוטלה."))
+    return trainee_page("my-workouts", message="ההרשמה בוטלה.")
 
 
 # ---------------------------------------------------------------

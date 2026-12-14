@@ -21,9 +21,9 @@
             {% set ep = request.endpoint %}
             {% if session['role'] == 'trainee' %}
             <li><a href="{{ url_for('homepage') }}" {% if ep == 'homepage' %}aria-current="page"{% endif %}>בית</a></li>
-            <li><a href="{{ url_for('schedule') }}" {% if ep == 'schedule' %}aria-current="page"{% endif %}>לוח אימונים</a></li>
-            <li><a href="{{ url_for('my_workouts') }}" {% if ep == 'my_workouts' %}aria-current="page"{% endif %}>האימונים שלי</a></li>
-            <li><a href="{{ url_for('subscription') }}" {% if ep == 'subscription' %}aria-current="page"{% endif %}>המנוי שלי</a></li>
+            <li><a href="{{ url_for('homepage', _anchor='schedule') }}">לוח אימונים</a></li>
+            <li><a href="{{ url_for('homepage', _anchor='my-workouts') }}">האימונים שלי</a></li>
+            <li><a href="{{ url_for('homepage', _anchor='subscription') }}">המנוי שלי</a></li>
             {% elif session['role'] == 'manager' %}
             {# דף עריכה מסמן בניווט את הרשימה שהוא שייך אליה #}
             <li><a href="{{ url_for('homepage') }}" {% if ep == 'homepage' %}aria-current="page"{% endif %}>ממשק מנהל</a></li>

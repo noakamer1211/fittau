@@ -625,3 +625,16 @@ td button {
     .steps.plans { grid-template-columns: repeat(2, 1fr); max-width: 760px; margin: 0 auto; }
     .cta-title { font-size: var(--fs-88); }
 }
+
+/* ---------------------------------------------------------------
+   14. דף המתאמן: חלקים בדף אחד (הניווט קופץ אליהם בעוגן #)
+   --------------------------------------------------------------- */
+html { scroll-behavior: smooth; }
+.trainee-section {
+    margin-top: 48px;
+    scroll-margin-top: 16px;
+}
+.trainee-section > h2 {
+    font-size: 2rem;
+    margin-bottom: 12px;
+}

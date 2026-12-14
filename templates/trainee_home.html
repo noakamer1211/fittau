@@ -1,15 +1,243 @@
 {% extends "base.html" %}
-{% block title %}דף הבית - FITTAU{% endblock %}
+{% block title %}האזור שלי - FITTAU{% endblock %}
 {% block content %}
+    {# דף אחד למתאמן: שם וסטטוס למעלה, ומתחת שלושה חלקים.
+       הקישורים בשורת הניווט קופצים לחלק המתאים בעזרת עוגן (#), בלי JavaScript #}
     <h1>שלום, {{ session['first_name'] }}!</h1>
-    {% if not status.is_approved %}
-        <p class="warning">הרישום שלך ממתין לאישור מנהל. אחרי האישור תוכל/י לרכוש מנוי ולהירשם לאימונים.</p>
-    {% elif status.is_valid %}
+    {% if status.is_valid %}
         <p class="success">המנוי שלך בתוקף עד {{ status.current.end.strftime('%d.%m.%Y') }}.</p>
     {% else %}
-        <p class="warning">אין לך כרגע מנוי בתוקף. <a href="{{ url_for('subscription') }}">למסך המנוי</a></p>
+        {# לפי המטלה, פעולות הקשורות לאימונים רק עם מנוי בתוקף. מפרטים בדיוק מה חסר #}
+        <p class="warning">כדי לראות את לוח האימונים ואת האימונים שלך צריך מנוי בתוקף. מה חסר לך:</p>
+        <ul>
+            {% if not status.is_approved %}
+            <li>הרישום שלך עוד לא אושר ע"י מנהל. אחרי האישור תוכל/י לרכוש מנוי.</li>
+            {% endif %}
+            {% if not status.health_signed %}
+            <li>לא חתמת על הצהרת בריאות. <a href="#subscription">לחתימה</a></li>
+            {% endif %}
+            {% if not status.current %}
+            <li>אין לך מנוי פעיל להיום.
+                {% if status.is_approved %}<a href="#subscription">לרכישת מנוי</a>{% endif %}</li>
+            {% endif %}
+        </ul>
     {% endif %}
-    {% if not status.health_signed %}
-        <p class="warning">עוד לא חתמת על הצהרת בריאות. <a href="{{ url_for('subscription') }}">לחתימה</a></p>
-    {% endif %}
+
+    {# ===== לוח אימונים ===== #}
+    <section id="schedule" class="trainee-section">
+        <h2>לוח אימונים</h2>
+        {% if section == 'schedule' and message %}<p class="success">{{ message }}</p>{% endif %}
+        {% if section == 'schedule' and error %}<p class="error">{{ error }}</p>{% endif %}
+        {% if not status.is_valid %}
+            <p class="warning">האימונים הקרובים יוצגו כשיהיה לך מנוי בתוקף. מה חסר לך מופיע בראש הדף.</p>
+        {% else %}
+            <p>האימונים ב-14 הימים הקרובים. כל אימון נמשך 60 דקות.
+               נשארו לך החודש {{ free_left }} הרשמות ללא תשלום לאימונים מיוחדים.</p>
+
+            {% for day in days %}
+            <div class="card wide">
+                <h3>יום {{ day.day_name }}, {{ day.date_text }}</h3>
+                <table>
+                    <tr><th>שעות</th><th>אימון</th><th>מאמן</th><th>מקומות פנויים</th><th>מחיר</th><th></th></tr>
+                    {% for w in day.workouts %}
+                    <tr>
+                        <td><bdi dir="ltr">{{ w.time_text }}–{{ w.end_text }}</bdi></td>
+                        <td>
+                            {% if w.is_special %}
+                                <strong>מיוחד:</strong> {{ w.special_type_name }} (דרגת קושי {{ w.difficulty }}/5)
+                            {% else %}
+                                אימון רגיל
+                            {% endif %}
+                        </td>
+                        <td>{{ w.trainer_first_name }} {{ w.trainer_last_name }}</td>
+                        <td>{{ w.free_places }} פנויים מתוך {{ w.capacity }}</td>
+                        <td>{% if w.is_special %}{{ w.registration_price }} ₪ (2 בחודש ללא תשלום){% else %}כלול במנוי{% endif %}</td>
+                        <td>
+                            {% if w.my_status == 'active' %}
+                                {# כבר רשום: אפשר לבטל #}
+                                <form method="post" action="{{ url_for('cancel_workout') }}">
+                                    <input type="hidden" name="day_of_week" value="{{ w.day_of_week }}">
+                                    <input type="hidden" name="start_time" value="{{ w.time_text }}">
+                                    <input type="hidden" name="workout_date" value="{{ w.date_iso }}">
+                                    <span class="success">נרשמת</span>
+                                    <button>ביטול</button>
+                                </form>
+                            {% elif w.my_status == 'cancelled' %}
+                                <span class="warning">ההרשמה בוטלה</span>
+                            {% elif w.free_places <= 0 %}
+                                <button disabled>מלא</button>
+                            {% else %}
+                                <form method="post" action="{{ url_for('register_workout') }}">
+                                    <input type="hidden" name="day_of_week" value="{{ w.day_of_week }}">
+                                    <input type="hidden" name="start_time" value="{{ w.time_text }}">
+                                    <input type="hidden" name="workout_date" value="{{ w.date_iso }}">
+                                    <button>הרשמה</button>
+                                </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </table>
+            </div>
+            {% else %}
+                <p>אין אימונים ב-14 הימים הקרובים.</p>
+            {% endfor %}
+        {% endif %}
+    </section>
+
+    {# ===== האימונים שלי ===== #}
+    <section id="my-workouts" class="trainee-section">
+        <h2>האימונים שלי</h2>
+        {% if section == 'my-workouts' and message %}<p class="success">{{ message }}</p>{% endif %}
+        {% if section == 'my-workouts' and error %}<p class="error">{{ error }}</p>{% endif %}
+        {% if not status.is_valid %}
+            <p class="warning">ההרשמות שלך יוצגו כשיהיה לך מנוי בתוקף. מה חסר לך מופיע בראש הדף.</p>
+        {% else %}
+        {# --- אימונים קרובים: אפשר לבטל עד שהאימון מתחיל --- #}
+        <div class="card wide">
+            <h3>אימונים קרובים</h3>
+            <table>
+                <tr><th>תאריך</th><th>שעות</th><th>אימון</th><th>מאמן</th><th>שולם</th><th></th></tr>
+                {% for r in upcoming %}
+                <tr>
+                    <td>יום {{ r.day_name }}, {{ r.date_text }}</td>
+                    <td><bdi dir="ltr">{{ r.time_text }}–{{ r.end_text }}</bdi></td>
+                    <td>{% if r.special_type_name %}מיוחד: {{ r.special_type_name }}{% else %}אימון רגיל{% endif %}</td>
+                    <td>{{ r.trainer_first_name }} {{ r.trainer_last_name }}</td>
+                    <td>{% if r.amount_paid > 0 %}{{ r.amount_paid }} ₪{% else %}ללא תשלום{% endif %}</td>
+                    <td>
+                        <form method="post" action="{{ url_for('cancel_workout') }}">
+                            <input type="hidden" name="day_of_week" value="{{ r.day_of_week }}">
+                            <input type="hidden" name="start_time" value="{{ r.time_text }}">
+                            <input type="hidden" name="workout_date" value="{{ r.date_iso }}">
+                            <button>ביטול</button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6">עוד לא נרשמת לאימונים קרובים. <a href="#schedule">ללוח האימונים</a></td></tr>
+                {% endfor %}
+            </table>
+        </div>
+
+        {# --- אימונים שהתקיימו --- #}
+        <div class="card wide">
+            <h3>אימונים שהיו</h3>
+            <table>
+                <tr><th>תאריך</th><th>שעות</th><th>אימון</th><th>מאמן</th></tr>
+                {% for r in past %}
+                <tr>
+                    <td>יום {{ r.day_name }}, {{ r.date_text }}</td>
+                    <td><bdi dir="ltr">{{ r.time_text }}–{{ r.end_text }}</bdi></td>
+                    <td>{% if r.special_type_name %}מיוחד: {{ r.special_type_name }}{% else %}אימון רגיל{% endif %}</td>
+                    <td>{{ r.trainer_first_name }} {{ r.trainer_last_name }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4">אין עדיין אימונים שהתקיימו.</td></tr>
+                {% endfor %}
+            </table>
+        </div>
+
+        {# --- הרשמות שבוטלו --- #}
+        {% if cancelled %}
+        <div class="card wide">
+            <h3>הרשמות שבוטלו</h3>
+            <table>
+                <tr><th>תאריך</th><th>שעות</th><th>אימון</th></tr>
+                {% for r in cancelled %}
+                <tr>
+                    <td>יום {{ r.day_name }}, {{ r.date_text }}</td>
+                    <td><bdi dir="ltr">{{ r.time_text }}–{{ r.end_text }}</bdi></td>
+                    <td>{% if r.special_type_name %}מיוחד: {{ r.special_type_name }}{% else %}אימון רגיל{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </table>
+        </div>
+        {% endif %}
+        {% endif %}
+    </section>
+
+    {# ===== המנוי שלי ===== #}
+    <section id="subscription" class="trainee-section">
+        <h2>המנוי שלי</h2>
+        {% if section == 'subscription' and message %}<p class="success">{{ message }}</p>{% endif %}
+        {% if section == 'subscription' and error %}<p class="error">{{ error }}</p>{% endif %}
+        {# --- סטטוס המנוי היום --- #}
+        <div class="card wide">
+            <h3>סטטוס</h3>
+            {% if not status.is_approved %}
+                <p class="warning">הרישום שלך ממתין לאישור מנהל. אחרי האישור אפשר יהיה לרכוש מנוי.</p>
+            {% elif status.is_valid %}
+                <p class="success">המנוי בתוקף: {{ status.current.plan_name }},
+                   מ-{{ status.current.start.strftime('%d.%m.%Y') }} עד {{ status.current.end.strftime('%d.%m.%Y') }}.</p>
+            {% elif status.current %}
+                <p class="warning">יש לך מנוי לתקופה הנוכחית, אבל הוא לא בתוקף עד שתחתום/י על הצהרת בריאות.</p>
+            {% else %}
+                <p class="warning">אין לך היום מנוי בתוקף.</p>
+            {% endif %}
+            {% for period in status.future %}
+                <p>מנוי {{ period.plan_name }} נוסף יתחיל ב-{{ period.start.strftime('%d.%m.%Y') }}
+                   ויסתיים ב-{{ period.end.strftime('%d.%m.%Y') }}.</p>
+            {% endfor %}
+        </div>
+
+        {# --- הצהרת בריאות --- #}
+        <div class="card wide">
+            <h3>הצהרת בריאות</h3>
+            {% if status.health_signed %}
+                <p class="success">חתמת על הצהרת בריאות ✓</p>
+            {% else %}
+                <p>כדי שהמנוי יהיה בתוקף צריך לחתום על הצהרת בריאות.</p>
+                <form method="post" action="{{ url_for('sign_health_declaration') }}">
+                    <label class="checkbox">
+                        <input type="checkbox" required>
+                        אני מצהיר/ה שמצב בריאותי מאפשר לי להתאמן.
+                    </label>
+                    <button>חתימה</button>
+                </form>
+            {% endif %}
+        </div>
+
+        {# --- רכישת מנוי (רק אחרי אישור מנהל) --- #}
+        {% if status.is_approved %}
+        <div class="card wide">
+            <h3>רכישת מנוי</h3>
+            <table>
+                <tr><th>מסלול</th><th>מחיר</th><th>יתחיל ב-</th><th>יסתיים ב-</th><th></th></tr>
+                {% for plan in plans %}
+                <tr>
+                    <td>{{ plan.plan_name }}</td>
+                    <td>{{ plan.price }} ₪</td>
+                    <td>{{ plan.start.strftime('%d.%m.%Y') }}</td>
+                    <td>{{ plan.end.strftime('%d.%m.%Y') }}</td>
+                    <td>
+                        <form method="post" action="{{ url_for('buy_subscription') }}">
+                            <input type="hidden" name="plan_name" value="{{ plan.plan_name }}">
+                            <button>רכישה</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </table>
+        </div>
+        {% endif %}
+
+        {# --- היסטוריית רכישות --- #}
+        <div class="card wide">
+            <h3>הרכישות שלי</h3>
+            <table>
+                <tr><th>תאריך רכישה</th><th>מסלול</th><th>שולם</th><th>תוקף</th></tr>
+                {% for period in status.periods|reverse %}
+                <tr>
+                    <td>{{ period.purchase_date.strftime('%d.%m.%Y') }}</td>
+                    <td>{{ period.plan_name }}</td>
+                    <td>{{ period.amount_paid }} ₪</td>
+                    <td>{{ period.start.strftime('%d.%m.%Y') }} עד {{ period.end.strftime('%d.%m.%Y') }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4">עוד לא רכשת מנוי.</td></tr>
+                {% endfor %}
+            </table>
+        </div>
+    </section>
 {% endblock %}
