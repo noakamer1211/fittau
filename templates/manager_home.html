@@ -1,5 +1,9 @@
 {% extends "base.html" %}
-{% block title %}ניהול - FITTAU{% endblock %}
+{% block title %}ניהול - FITTAU    <div class="card wide">
+        <h2><a href="{{ url_for('manager_reports') }}">דוחות</a></h2>
+        <p>מנויים, הכנסות, הרשמות וביטולים, תפוסה ופעילות מאמנים.</p>
+    </div>
+{% endblock %}
 {% block content %}
     <h1>שלום, {{ session['first_name'] }}!</h1>
     <p>ממשק הניהול של הסטודיו. בחר/י פעולה:</p>
@@ -24,5 +28,9 @@
     <div class="card wide">
         <h2><a href="{{ url_for('manager_plans') }}">מחירי מנויים</a></h2>
         <p>עדכון המחיר של המנוי החודשי והשנתי.</p>
+    </div>
+    <div class="card wide">
+        <h2><a href="{{ url_for('manager_reports') }}">דוחות</a></h2>
+        <p>מנויים, הכנסות, הרשמות וביטולים, תפוסה ופעילות מאמנים.</p>
     </div>
 {% endblock %}

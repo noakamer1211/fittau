@@ -1090,6 +1090,139 @@ def edit_workout():
 
 
 # ---------------------------------------------------------------
+# דוחות מנהל
+# ---------------------------------------------------------------
+
+WORKOUT_LENGTH = timedelta(minutes=60)  # משך כל אימון (קבוע, לא שמור בטבלה)
+MONTH_NAMES = ["", "ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי",
+               "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"]
+
+
+def get_held_workouts():
+    """כל האימונים שכבר התקיימו (שעת הסיום עברה), עם מספר ההרשמות הפעילות בכל אחד.
+    השאילתה מביאה אימונים עד היום, ו-Python מסנן את אלה של היום שעוד לא הסתיימו."""
+    rows = db.query(
+        """SELECT w.day_of_week, w.start_time, w.workout_date, w.special_type_name,
+                  fs.slot_type, t.trainer_id, t.first_name, t.last_name,
+                  COUNT(r.trainee_id) AS taken
+           FROM Workouts AS w
+           JOIN FixedSlots AS fs ON fs.day_of_week = w.day_of_week AND fs.start_time = w.start_time
+           JOIN Trainers AS t ON t.trainer_id = w.trainer_id
+           LEFT JOIN Registrations AS r
+                  ON r.day_of_week = w.day_of_week AND r.start_time = w.start_time
+                 AND r.workout_date = w.workout_date AND r.status = 'active'
+           WHERE w.workout_date <= %s
+           GROUP BY w.day_of_week, w.start_time, w.workout_date, w.special_type_name,
+                    fs.slot_type, t.trainer_id, t.first_name, t.last_name""",
+        (date.today(),))
+    now = datetime.now()
+    return [w for w in rows if workout_start(w) + WORKOUT_LENGTH <= now]
+
+
+@app.route("/manager/reports")
+def manager_reports():
+    if session.get("role") != "manager":
+        return redirect(url_for("login"))
+
+    # --- נתונים כלליים: מנויים פעילים / לא פעילים / ממתינים לאישור ---
+    approved = db.query("SELECT trainee_id FROM Trainees WHERE is_approved = TRUE")
+    active_count = 0
+    for t in approved:
+        if has_valid_subscription(t["trainee_id"]):
+            active_count += 1
+    pending = db.query_one("SELECT COUNT(*) AS amount FROM Trainees WHERE is_approved = FALSE")
+    summary = {"active": active_count, "inactive": len(approved) - active_count,
+               "pending": pending["amount"]}
+
+    # --- דוח 1: הכנסות לפי חודש (מנויים + תשלומים נוספים על אימונים מיוחדים) ---
+    subscription_income = db.query(
+        """SELECT YEAR(purchase_datetime) AS year, MONTH(purchase_datetime) AS month,
+                  COUNT(*) AS purchases, SUM(amount_paid) AS income
+           FROM SubscriptionPurchases
+           GROUP BY YEAR(purchase_datetime), MONTH(purchase_datetime)""")
+    # תשלום על אימון מיוחד לא מוחזר בביטול, ולכן סופרים גם הרשמות שבוטלו
+    extra_income = db.query(
+        """SELECT YEAR(workout_date) AS year, MONTH(workout_date) AS month,
+                  COUNT(*) AS paid_registrations, SUM(amount_paid) AS income
+           FROM Registrations
+           WHERE amount_paid > 0
+           GROUP BY YEAR(workout_date), MONTH(workout_date)""")
+    # מאחדים את שתי הרשימות לפי (שנה, חודש)
+    income = {}
+    for row in subscription_income:
+        key = (row["year"], row["month"])
+        income[key] = {"purchases": row["purchases"], "subscriptions": row["income"],
+                       "paid_registrations": 0, "extra": 0}
+    for row in extra_income:
+        key = (row["year"], row["month"])
+        if key not in income:
+            income[key] = {"purchases": 0, "subscriptions": 0, "paid_registrations": 0, "extra": 0}
+        income[key]["paid_registrations"] = row["paid_registrations"]
+        income[key]["extra"] = row["income"]
+    income_rows = []
+    for (year, month) in sorted(income, reverse=True):
+        row = income[(year, month)]
+        row["month_text"] = f"{MONTH_NAMES[month]} {year}"
+        row["total"] = row["subscriptions"] + row["extra"]
+        income_rows.append(row)
+
+    # --- דוח 2: הרשמות וביטולים לפי חודש האימון ---
+    registrations = db.query(
+        """SELECT YEAR(workout_date) AS year, MONTH(workout_date) AS month,
+                  SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active_count,
+                  SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled_count,
+                  COUNT(*) AS total
+           FROM Registrations
+           GROUP BY YEAR(workout_date), MONTH(workout_date)
+           ORDER BY YEAR(workout_date) DESC, MONTH(workout_date) DESC""")
+    for row in registrations:
+        row["month_text"] = f"{MONTH_NAMES[row['month']]} {row['year']}"
+        row["cancel_percent"] = round(100 * row["cancelled_count"] / row["total"])
+
+    # --- דוח 3 ו-4 מבוססים על אימונים שכבר התקיימו ---
+    held = get_held_workouts()
+
+    # דוח 3: תפוסה לפי מועד קבוע (כולל אימונים שאף אחד לא נרשם אליהם)
+    slots = {}
+    for w in held:
+        key = (w["day_of_week"], w["start_time"])
+        if key not in slots:
+            slots[key] = {"day_name": DAY_NAMES[w["day_of_week"]],
+                          "time_text": time_to_text(w["start_time"]),
+                          "slot_type": w["slot_type"], "workouts": 0, "participants": 0}
+        slots[key]["workouts"] += 1
+        slots[key]["participants"] += w["taken"]
+    occupancy = list(slots.values())
+    for s in occupancy:
+        s["average"] = round(s["participants"] / s["workouts"], 1)
+    # מהמועד המבוקש ביותר למבוקש פחות
+    occupancy.sort(key=lambda s: s["average"], reverse=True)
+
+    # דוח 4: פעילות מאמנים, בהפרדה לאימונים רגילים ומיוחדים
+    trainers = {}
+    for w in held:
+        if w["trainer_id"] not in trainers:
+            trainers[w["trainer_id"]] = {"name": f"{w['first_name']} {w['last_name']}",
+                                         "regular": 0, "regular_regs": 0,
+                                         "special": 0, "special_regs": 0}
+        t = trainers[w["trainer_id"]]
+        if w["special_type_name"] is None:
+            t["regular"] += 1
+            t["regular_regs"] += w["taken"]
+        else:
+            t["special"] += 1
+            t["special_regs"] += w["taken"]
+    trainer_rows = list(trainers.values())
+    for t in trainer_rows:
+        t["total"] = t["regular"] + t["special"]
+    trainer_rows.sort(key=lambda t: t["total"], reverse=True)
+
+    return render_template("manager_reports.html", summary=summary, income_rows=income_rows,
+                           registrations=registrations, occupancy=occupancy,
+                           trainer_rows=trainer_rows)
+
+
+# ---------------------------------------------------------------
 # שגיאות
 # ---------------------------------------------------------------
 
