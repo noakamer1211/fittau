@@ -1,0 +1,30 @@
+/* style.css - העיצוב של אתר FITTAU. הצבעים לקוחים מהלוגו (סגול). */
+:root {
+    --purple: #5b2a86;
+    --light-purple: #efe7f7;
+    --text: #222222;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    max-width: 800px;
+    margin: 30px auto;
+    padding: 0 16px;
+    background-color: #fafafa;
+    color: var(--text);
+}
+
+header {
+    text-align: center;
+    border-bottom: 3px solid var(--purple);
+    padding-bottom: 10px;
+    margin-bottom: 20px;
+}
+
+.logo {
+    max-width: 300px;
+}
+
+h1 {
+    color: var(--purple);
+}

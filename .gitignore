@@ -1,0 +1,5 @@
+# קבצים שלא נשמרים ב-GitHub
+config.py
+__pycache__/
+.idea/
+flask_session/
