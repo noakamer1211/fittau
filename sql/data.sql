@@ -4,7 +4,6 @@
 -- "היום" של הנתונים: 11.01.2027. לוח אימונים: 13.12.2026 עד 25.01.2027.
 -- =============================================================
 SET NAMES utf8mb4;
-USE fittau;
 
 -- מסלולי מנוי (2 שורות)
 INSERT INTO SubscriptionPlans (plan_name, duration_months, price) VALUES

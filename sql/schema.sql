@@ -3,10 +3,19 @@
 -- לפי "סכמה טבלאית - גרסה 1" (schema/סכמה טבלאית.md)
 -- =============================================================
 
--- מוחק את בסיס הנתונים fittau אם כבר קיים (רק אותו!), כדי שאפשר יהיה להריץ שוב מההתחלה
-DROP DATABASE IF EXISTS fittau;
-CREATE DATABASE fittau;
-USE fittau;
+-- מריצים את הקובץ כשבסיס הנתונים (הסכמה) כבר נבחר: במחשב fittau, בשרת username$fittau.
+-- אין כאן CREATE DATABASE / USE, כי בשרת ה-PaaS אין הרשאה ליצור בסיס נתונים בפקודה.
+-- מוחקים קודם את הטבלאות אם כבר קיימות (בסדר הפוך לתלויות), כדי שאפשר יהיה להריץ שוב מההתחלה
+DROP TABLE IF EXISTS Registrations;
+DROP TABLE IF EXISTS Workouts;
+DROP TABLE IF EXISTS FixedSlots;
+DROP TABLE IF EXISTS Certifications;
+DROP TABLE IF EXISTS SpecialTypes;
+DROP TABLE IF EXISTS Trainers;
+DROP TABLE IF EXISTS SubscriptionPurchases;
+DROP TABLE IF EXISTS SubscriptionPlans;
+DROP TABLE IF EXISTS Trainees;
+DROP TABLE IF EXISTS Managers;
 
 -- 1. מנהלים
 CREATE TABLE Managers (

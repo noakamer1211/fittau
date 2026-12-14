@@ -6,7 +6,8 @@
 
 ## הרצה במחשב
 1. מתקינים את החבילות: `pip install -r requirements.txt`
-2. מריצים ב-MySQL Workbench את `sql/schema.sql` ואחריו את `sql/data.sql`.
+2. ב-MySQL Workbench יוצרים פעם אחת סכמה בשם fittau (`CREATE DATABASE fittau;`), בוחרים אותה (לחיצה כפולה או `USE fittau;`), ומריצים את `sql/schema.sql` ואחריו את `sql/data.sql`.
+   כדי לאפס את הנתונים מריצים שוב את שני הקבצים (`schema.sql` מוחק את הטבלאות ויוצר אותן מחדש).
 3. מעתיקים את `config_example.py` לקובץ חדש בשם `config.py` וממלאים בו את סיסמת ה-MySQL.
 4. מריצים `python app.py` ונכנסים ל-http://127.0.0.1:5000
 
