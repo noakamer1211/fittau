@@ -18,7 +18,7 @@
             {% for w in workouts %}
             <tr>
                 <td>יום {{ w.day_name }}, {{ w.date_text }}</td>
-                <td>{{ w.time_text }}–{{ w.end_text }}</td>
+                <td><bdi dir="ltr">{{ w.time_text }}–{{ w.end_text }}</bdi></td>
                 <td>{% if w.is_special %}מיוחד: {{ w.special_type_name }}{% else %}רגיל{% endif %}</td>
                 <td>{{ w.trainer_first_name }} {{ w.trainer_last_name }}</td>
                 <td>{{ w.taken }} מתוך {{ w.capacity }}</td>

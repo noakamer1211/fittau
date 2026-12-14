@@ -21,7 +21,7 @@
                 <tr><th>שעות</th><th>אימון</th><th>מאמן</th><th>מקומות פנויים</th><th>מחיר</th><th></th></tr>
                 {% for w in day.workouts %}
                 <tr>
-                    <td>{{ w.time_text }}–{{ w.end_text }}</td>
+                    <td><bdi dir="ltr">{{ w.time_text }}–{{ w.end_text }}</bdi></td>
                     <td>
                         {% if w.is_special %}
                             <strong>מיוחד:</strong> {{ w.special_type_name }} (דרגת קושי {{ w.difficulty }}/5)

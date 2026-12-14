@@ -3,7 +3,7 @@
 {% block content %}
     <div class="card">
         <h1>שינוי אימון</h1>
-        <p>יום {{ workout.day_name }}, {{ workout.date_text }}, {{ workout.time_text }}–{{ workout.end_text }}.
+        <p>יום {{ workout.day_name }}, {{ workout.date_text }}, <bdi dir="ltr">{{ workout.time_text }}–{{ workout.end_text }}</bdi>.
            {% if workout.is_special %}מיוחד: {{ workout.special_type_name }}.{% else %}אימון רגיל.{% endif %}
            נרשמים: {{ workout.taken }}.</p>
         {% if error %}<p class="error">{{ error }}</p>{% endif %}

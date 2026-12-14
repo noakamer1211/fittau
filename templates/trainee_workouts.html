@@ -13,7 +13,7 @@
             {% for r in upcoming %}
             <tr>
                 <td>יום {{ r.day_name }}, {{ r.date_text }}</td>
-                <td>{{ r.time_text }}–{{ r.end_text }}</td>
+                <td><bdi dir="ltr">{{ r.time_text }}–{{ r.end_text }}</bdi></td>
                 <td>{% if r.special_type_name %}מיוחד: {{ r.special_type_name }}{% else %}אימון רגיל{% endif %}</td>
                 <td>{{ r.trainer_first_name }} {{ r.trainer_last_name }}</td>
                 <td>{% if r.amount_paid > 0 %}{{ r.amount_paid }} ₪{% else %}ללא תשלום{% endif %}</td>
@@ -40,7 +40,7 @@
             {% for r in past %}
             <tr>
                 <td>יום {{ r.day_name }}, {{ r.date_text }}</td>
-                <td>{{ r.time_text }}–{{ r.end_text }}</td>
+                <td><bdi dir="ltr">{{ r.time_text }}–{{ r.end_text }}</bdi></td>
                 <td>{% if r.special_type_name %}מיוחד: {{ r.special_type_name }}{% else %}אימון רגיל{% endif %}</td>
                 <td>{{ r.trainer_first_name }} {{ r.trainer_last_name }}</td>
             </tr>
@@ -59,7 +59,7 @@
             {% for r in cancelled %}
             <tr>
                 <td>יום {{ r.day_name }}, {{ r.date_text }}</td>
-                <td>{{ r.time_text }}–{{ r.end_text }}</td>
+                <td><bdi dir="ltr">{{ r.time_text }}–{{ r.end_text }}</bdi></td>
                 <td>{% if r.special_type_name %}מיוחד: {{ r.special_type_name }}{% else %}אימון רגיל{% endif %}</td>
             </tr>
             {% endfor %}
