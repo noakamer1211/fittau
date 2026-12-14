@@ -48,6 +48,8 @@
                     <a href="{{ url_for('logout') }}" class="btn btn-secondary btn-small">יציאה</a>
                 {% elif request.endpoint == 'login' %}
                     <a href="{{ url_for('register') }}" class="btn btn-secondary btn-small">הרשמה</a>
+                {% elif request.endpoint == 'homepage' %}
+                    {# בדף הנחיתה כפתורי הכניסה וההרשמה כבר מופיעים במסך הפתיחה #}
                 {% else %}
                     <a href="{{ url_for('login') }}" class="btn btn-secondary btn-small">כניסה</a>
                 {% endif %}
