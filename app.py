@@ -1,22 +1,43 @@
 # app.py - הקובץ הראשי של אתר FITTAU (Flask).
 # כאן מוגדרים כל הדפים (routes) של האתר.
+import os
+import time
 from datetime import date, datetime, timedelta
+
+# השרת בענן עובד לפי UTC. מגדירים שעון ישראל כדי ש-date.today() ו-datetime.now() יהיו נכונים
+os.environ["TZ"] = "Asia/Jerusalem"
+if hasattr(time, "tzset"):  # tzset קיים רק בלינוקס/מק, ב-Windows מדלגים
+    time.tzset()
 
 import mysql.connector
 from flask import Flask, redirect, render_template, request, session, url_for
 from flask_session import Session
 
 import db
-import config  # קובץ ההגדרות עם פרטי בסיס הנתונים (לא נשמר ב-GitHub)
+
+# פרטי בסיס הנתונים: בשרת בענן הם מגיעים ממשתני סביבה (DB_HOST וכו'),
+# ובמחשב המקומי מהקובץ config.py (לא נשמר ב-GitHub)
+if os.environ.get("DB_HOST"):
+    DB_CONFIG = {
+        "host": os.environ["DB_HOST"],
+        "user": os.environ["DB_USER"],
+        "password": os.environ["DB_PASSWORD"],
+        "database": os.environ["DB_NAME"],
+    }
+else:
+    import config
+    DB_CONFIG = config.DB_CONFIG
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 app = Flask(__name__)
-app.config["DB_CONFIG"] = config.DB_CONFIG
+app.config["DB_CONFIG"] = DB_CONFIG
 db.init_app(app)
 
 # הגדרות Session כמו בתרגול 5: המשתמש המחובר נשמר בקבצים בתיקייה flask_session
 app.config.update(
     SESSION_TYPE="filesystem",
-    SESSION_FILE_DIR="flask_session",
+    SESSION_FILE_DIR=os.path.join(BASE_DIR, "flask_session"),
     SESSION_PERMANENT=True,
     PERMANENT_SESSION_LIFETIME=timedelta(minutes=60),
     SESSION_REFRESH_EACH_REQUEST=True,
