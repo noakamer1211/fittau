@@ -26,7 +26,6 @@
             <input type="hidden" name="day_of_week" value="{{ workout.day_of_week }}">
             <input type="hidden" name="start_time" value="{{ workout.time_text }}">
             <input type="hidden" name="workout_date" value="{{ workout.date_iso }}">
-            <input type="hidden" name="week" value="{{ week or 0 }}">
             {% endif %}
             <input type="hidden" name="confirm_payment" value="yes">
             <label>מספר כרטיס (16 ספרות)
@@ -42,7 +41,7 @@
             </div>
             <div class="actions">
                 <button>תשלום {{ price|money }}</button>
-                <a class="btn btn-secondary" href="{% if kind == 'plan' %}{{ url_for('subscription') }}{% else %}{{ url_for('schedule', week=week) }}{% endif %}">חזרה</a>
+                <a class="btn btn-secondary" href="{% if kind == 'plan' %}{{ url_for('subscription') }}{% else %}{{ url_for('schedule', day=workout.date_iso) }}{% endif %}">חזרה</a>
             </div>
         </form>
     </div>

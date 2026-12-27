@@ -319,10 +319,10 @@ def get_plans_to_buy(trainee_id):
     return plans
 
 
-def trainee_page(page, message=None, error=None, week=None):
+def trainee_page(page, message=None, error=None, day=None):
     """מחזיר את המתאמן לאחד הדפים שלו (schedule / my_workouts / subscription) עם הודעה.
-    week = איזה שבוע להציג בלוח (כדי לחזור לאותו שבוע אחרי הרשמה)."""
-    return redirect(url_for(page, message=message, error=error, week=week))
+    day = איזה יום להציג בלוח (כדי לחזור לאותו יום אחרי הרשמה)."""
+    return redirect(url_for(page, message=message, error=error, day=day))
 
 
 @app.route("/subscription")
@@ -577,22 +577,48 @@ def schedule():
     trainee_id = session["user_id"]
     status = get_subscription_status(trainee_id)
 
-    # חלון ההרשמה (14 יום) נוגע בכמה שבועות ראשון-שבת. מותר לעבור רק ביניהם
-    today = date.today()
-    last_day = (datetime.now() + REGISTRATION_WINDOW).date()
-    max_week = (week_range(last_day)[0] - week_range(today)[0]).days // 7
-    week_text = request.args.get("week", "0")
-    week = int(week_text) if week_text.isdigit() else 0
-    week = min(week, max_week)
-
     # לפי המטלה, הלוח מוצג רק למי שיש לו מנוי בתוקף
-    week_days, week_rows, regular_count = [], [], 0
-    if status["is_valid"]:
-        week_days, week_rows = build_week_grid(get_schedule_days(trainee_id), week)
-        regular_count = count_week_regulars(trainee_id, week_days[0]["date"])
-    return render_template("trainee_schedule.html", status=status, week=week, max_week=max_week,
-                           week_days=week_days, week_rows=week_rows,
-                           regular_count=regular_count, regular_limit=WEEKLY_REGULAR_LIMIT,
+    if not status["is_valid"]:
+        return render_template("trainee_schedule.html", status=status,
+                               message=request.args.get("message"),
+                               error=request.args.get("error"))
+
+    days = get_schedule_days(trainee_id)
+    first_day = date.today()
+    last_day = (datetime.now() + REGISTRATION_WINDOW).date()
+
+    # איזה יום להציג: ?day=YYYY-MM-DD. ברירת מחדל: היום הראשון שיש בו אימון פתוח
+    try:
+        chosen = date.fromisoformat(request.args.get("day", ""))
+    except ValueError:
+        chosen = days[0]["date"] if days else first_day
+    chosen = min(max(chosen, first_day), last_day)  # לא יוצאים מחלון ההרשמה
+
+    workouts = []
+    for day in days:
+        if day["date"] == chosen:
+            workouts = day["workouts"]
+
+    # לשוניות: 7 הימים של אותו שבוע. יום מחוץ לחלון ההרשמה מוצג בלי קישור
+    sunday, saturday = week_range(chosen)
+    my_days = [day["date"] for day in days
+               if [w for w in day["workouts"] if w["my_status"] == "active"]]
+    tabs = []
+    for i in range(7):
+        day = sunday + timedelta(days=i)
+        tabs.append({"day_name": DAY_NAMES[i + 1], "date_text": day.strftime("%d.%m"),
+                     "date_iso": day.isoformat(), "is_open": first_day <= day <= last_day,
+                     "is_chosen": day == chosen, "is_mine": day in my_days})
+
+    # קישורים לשבוע הקודם והבא, רק אם יש בהם ימים בתוך חלון ההרשמה
+    prev_day = (sunday - timedelta(days=1)).isoformat() if sunday > first_day else None
+    next_day = (saturday + timedelta(days=1)).isoformat() if saturday < last_day else None
+    return render_template("trainee_schedule.html", status=status, workouts=workouts, tabs=tabs,
+                           day_name=DAY_NAMES[date_to_day_of_week(chosen)],
+                           date_text=chosen.strftime("%d.%m.%Y"),
+                           prev_day=prev_day, next_day=next_day,
+                           regular_count=count_week_regulars(trainee_id, chosen),
+                           regular_limit=WEEKLY_REGULAR_LIMIT,
                            message=request.args.get("message"), error=request.args.get("error"))
 
 
@@ -645,7 +671,7 @@ def register_workout():
 
     workout = read_workout_from_form()
     if workout is None:
-        return trainee_page("schedule", error="האימון לא נמצא.", week=request.form.get("week"))
+        return trainee_page("schedule", error="האימון לא נמצא.")
 
     error, price = check_registration_rules(trainee_id, workout)
     if error and workout["free_places"] > 0 and not workout["is_special"] \
@@ -654,14 +680,14 @@ def register_workout():
         # המכסה השבועית נגמרה: מסך שמסביר למה אי אפשר להירשם ומה אפשר לעשות
         sunday, saturday = week_range(workout["workout_date"])
         return render_template("trainee_quota.html", workout=workout, limit=WEEKLY_REGULAR_LIMIT,
-                               sunday=sunday, saturday=saturday, week=request.form.get("week"))
+                               sunday=sunday, saturday=saturday)
     if error:
-        return trainee_page("schedule", error=error, week=request.form.get("week"))
+        return trainee_page("schedule", error=error, day=workout["date_iso"])
 
     # אימון מיוחד בתשלום: קודם מציגים את המחיר ומבקשים אישור תשלום
     if price > 0 and request.form.get("confirm_payment") != "yes":
         return render_template("trainee_payment.html", kind="workout",
-                               workout=workout, price=price, week=request.form.get("week"))
+                               workout=workout, price=price)
 
     try:
         db.insert(
@@ -672,14 +698,15 @@ def register_workout():
              workout["workout_date"], price))
     except mysql.connector.IntegrityError:
         # לחיצה כפולה: ההרשמה הראשונה כבר נשמרה
-        return trainee_page("my_workouts", message="ההרשמה כבר נקלטה.")
+        return trainee_page("schedule", message="ההרשמה כבר נקלטה.", day=workout["date_iso"])
 
     # ההודעה אומרת בדיוק לאיזה אימון נרשמת
     if price > 0:
         message = f"נרשמת ל{workout_description(workout)}. שילמת {money(price)}."
     else:
         message = f"נרשמת ל{workout_description(workout)}."
-    return trainee_page("my_workouts", message=message)
+    # חוזרים לאותו יום בלוח, ושם האימון כבר מסומן "נרשמת"
+    return trainee_page("schedule", message=message, day=workout["date_iso"])
 
 
 @app.route("/my-workouts")
@@ -731,45 +758,18 @@ def get_my_registrations(trainee_id):
     return upcoming, past, cancelled
 
 
-def build_week_grid(days, week):
-    """בונה טבלה שבועית (ראשון עד שבת) מהאימונים שבחלון ההרשמה.
-    week = כמה שבועות קדימה מהשבוע הנוכחי (0 = השבוע).
-    מחזיר את ימי השבוע (כותרות העמודות) ושורות: שורה לכל שעת התחלה, ותא לכל יום."""
-    sunday = week_range(date.today())[0] + timedelta(weeks=week)
-    week_days = []
-    for i in range(7):
-        day = sunday + timedelta(days=i)
-        week_days.append({"date": day, "day_name": DAY_NAMES[date_to_day_of_week(day)],
-                          "date_text": day.strftime("%d.%m")})
-
-    # כל האימונים של השבוע הזה, לפי (תאריך, שעת התחלה)
-    cells = {}
-    for day in days:
-        if sunday <= day["date"] <= sunday + timedelta(days=6):
-            for workout in day["workouts"]:
-                cells[(workout["workout_date"], workout["time_text"])] = workout
-
-    # שורה לכל שעת התחלה שיש בה אימון השבוע, מהמוקדמת למאוחרת
-    times = sorted(set(time_text for (_, time_text) in cells))
-    rows = []
-    for time_text in times:
-        row = {"time_text": time_text, "cells": []}
-        for week_day in week_days:
-            row["cells"].append(cells.get((week_day["date"], time_text)))
-        # שעת הסיום של השורה (כל האימונים באותה שעה נגמרים באותה שעה)
-        row["end_text"] = [cell for cell in row["cells"] if cell][0]["end_text"]
-        rows.append(row)
-    return week_days, rows
-
-
 def trainee_home(trainee_id):
-    """דף הבית של המתאמן: סטטוס המנוי, 3 האימונים הקרובים וקישורים לשאר הדפים."""
+    """דף הבית של המתאמן: סטטוס המנוי, האימונים של השבוע, ושאר ההרשמות בלחיצה."""
     status = get_subscription_status(trainee_id)
-    upcoming = []
+    this_week, later = [], []
     if status["is_valid"]:
-        upcoming = get_my_registrations(trainee_id)[0]
-    return render_template("trainee_home.html", status=status, upcoming=upcoming[:3],
-                           upcoming_count=len(upcoming))
+        saturday = week_range(date.today())[1]
+        for r in get_my_registrations(trainee_id)[0]:
+            if r["workout_date"] <= saturday:
+                this_week.append(r)
+            else:
+                later.append(r)
+    return render_template("trainee_home.html", status=status, this_week=this_week, later=later)
 
 
 @app.route("/my-workouts/cancel", methods=["POST"])

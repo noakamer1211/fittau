@@ -13,7 +13,7 @@
             <li>לבטל אימון אחר בשבוע הזה, ואז להירשם לאימון הזה.</li>
         </ul>
         <div class="actions">
-            <a class="btn" href="{{ url_for('schedule', week=week) }}">חזרה ללוח</a>
+            <a class="btn" href="{{ url_for('schedule', day=workout.date_iso) }}">חזרה ללוח</a>
             <a class="btn btn-secondary" href="{{ url_for('my_workouts') }}">האימונים שלי</a>
         </div>
     </div>

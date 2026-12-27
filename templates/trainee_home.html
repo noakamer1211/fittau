@@ -1,35 +1,39 @@
 {% extends "base.html" %}
 {% block title %}האזור שלי - FITTAU{% endblock %}
+
+{# רשימת אימונים קצרה: משמשת גם לאימוני השבוע וגם לשאר ההרשמות #}
+{% macro workout_list(rows) %}
+<ul class="next-list">
+    {% for r in rows %}
+    <li>
+        <strong>יום {{ r.day_name }}, {{ r.date_text }}</strong>
+        <span><bdi dir="ltr">{{ r.time_text }}–{{ r.end_text }}</bdi></span>
+        <span>{{ r.special_type_name or 'אימון רגיל' }}, עם {{ r.trainer_first_name }} {{ r.trainer_last_name }}</span>
+    </li>
+    {% endfor %}
+</ul>
+{% endmacro %}
+
 {% block content %}
-    {# דף הבית של המתאמן: סטטוס המנוי, האימונים הקרובים וקישורים. לכל נושא יש דף משלו #}
+    {# דף הבית של המתאמן: סטטוס המנוי ואימוני השבוע. לכל נושא יש דף משלו #}
     <h1>שלום, {{ session['first_name'] }}!</h1>
     {% if status.is_valid %}
-        <div class="tiles">
-            <a class="card tile" href="{{ url_for('subscription') }}">
-                <span class="tile-label">המנוי בתוקף עד</span>
-                <strong class="tile-number num">{{ status.current.end.strftime('%d.%m.%Y') }}</strong>
-                <span class="muted">מנוי {{ status.current.plan_name }}</span>
-            </a>
-            <a class="card tile" href="{{ url_for('my_workouts') }}">
-                <span class="tile-label">אימונים קרובים</span>
-                <strong class="tile-number num">{{ upcoming_count }}</strong>
-                <span class="muted">לכל האימונים שלי</span>
-            </a>
-        </div>
+        <p>המנוי שלך בתוקף עד <strong class="num">{{ status.current.end.strftime('%d.%m.%Y') }}</strong>. <a href="{{ url_for('subscription') }}">לפרטי המנוי</a></p>
 
         <div class="card wide">
-            <h2>האימונים הבאים שלך</h2>
-            <ul class="next-list">
-                {% for r in upcoming %}
-                <li>
-                    <strong>יום {{ r.day_name }}, {{ r.date_text }}</strong>
-                    <span><bdi dir="ltr">{{ r.time_text }}–{{ r.end_text }}</bdi></span>
-                    <span>{{ r.special_type_name or 'אימון רגיל' }}, עם {{ r.trainer_first_name }} {{ r.trainer_last_name }}</span>
-                </li>
-                {% else %}
-                <li>עוד לא נרשמת לאימונים. אפשר לבחור אימון בלוח.</li>
-                {% endfor %}
-            </ul>
+            <h2>האימונים שלך השבוע</h2>
+            {% if this_week %}
+                {{ workout_list(this_week) }}
+            {% else %}
+                <p>אין לך עוד אימונים השבוע. אפשר לבחור אימון בלוח.</p>
+            {% endif %}
+            {# details = קטע שנפתח בלחיצה, בלי JavaScript #}
+            {% if later %}
+            <details>
+                <summary class="btn btn-secondary btn-small">אימונים נוספים שנרשמת אליהם ({{ later|length }})</summary>
+                {{ workout_list(later) }}
+            </details>
+            {% endif %}
             <a class="btn" href="{{ url_for('schedule') }}">ללוח האימונים</a>
         </div>
     {% else %}

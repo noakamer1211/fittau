@@ -1,11 +1,54 @@
-{# קטע משותף: מה חסר למתאמן כדי שהמנוי יהיה בתוקף. נכלל (include) בדפים שדורשים מנוי #}
+{# קטע משותף: השלבים עד למנוי בתוקף. נכלל (include) בדפים שדורשים מנוי.
+   לכל שלב כתוב במילים אם הוא בוצע, אם צריך לעשות אותו עכשיו, או שממתינים #}
+{% set done = 1 + (1 if status.health_signed else 0) + (1 if status.is_approved else 0) + (1 if status.current else 0) %}
 <div class="card wide">
-    <h2>כדי להתחיל להתאמן צריך מנוי בתוקף</h2>
-    <p>אלה השלבים, ומה כבר הושלם:</p>
-    <ol class="todo">
-        <li>{% if status.is_approved %}<strong>הושלם:</strong> הרישום אושר.{% else %}<strong>בהמתנה:</strong> הרישום ממתין לאישור של מנהל הסטודיו.{% endif %}</li>
-        <li>{% if status.health_signed %}<strong>הושלם:</strong> הצהרת הבריאות חתומה.{% else %}<strong>חסר:</strong> חתימה על הצהרת בריאות.{% endif %}</li>
-        <li>{% if status.current %}<strong>הושלם:</strong> יש מנוי לתקופה הנוכחית.{% elif status.is_approved %}<strong>חסר:</strong> רכישת מנוי.{% else %}<strong>בהמשך:</strong> רכישת מנוי, אחרי אישור המנהל.{% endif %}</li>
+    <h2>עוד {{ 4 - done }} {% if 4 - done == 1 %}שלב{% else %}שלבים{% endif %} ואפשר להתחיל להתאמן</h2>
+    <p>השלמת {{ done }} מתוך 4 שלבים. לוח האימונים ייפתח כשכולם יושלמו.</p>
+    <ol class="stepper">
+        <li class="step-done">
+            <div><strong>הרשמה לאתר</strong><p>הפרטים שלך נקלטו במערכת.</p></div>
+            <span class="badge">בוצע ✓</span>
+        </li>
+
+        {% if status.health_signed %}
+        <li class="step-done">
+            <div><strong>הצהרת בריאות</strong><p>ההצהרה חתומה.</p></div>
+            <span class="badge">בוצע ✓</span>
+        </li>
+        {% else %}
+        <li class="step-now">
+            <div><strong>הצהרת בריאות</strong><p>צריך לחתום על הצהרה קצרה. אפשר לעשות את זה כבר עכשיו.</p></div>
+            <a class="btn btn-small" href="{{ url_for('subscription') }}">לחתימה</a>
+        </li>
+        {% endif %}
+
+        {% if status.is_approved %}
+        <li class="step-done">
+            <div><strong>אישור של מנהל הסטודיו</strong><p>הרישום שלך אושר.</p></div>
+            <span class="badge">בוצע ✓</span>
+        </li>
+        {% else %}
+        <li class="step-wait">
+            <div><strong>אישור של מנהל הסטודיו</strong><p>הרישום נמצא אצל המנהל. אין צורך לעשות דבר, רק להמתין.</p></div>
+            <span class="badge">ממתין למנהל</span>
+        </li>
+        {% endif %}
+
+        {% if status.current %}
+        <li class="step-done">
+            <div><strong>רכישת מנוי</strong><p>יש לך מנוי עד {{ status.current.end.strftime('%d.%m.%Y') }}.</p></div>
+            <span class="badge">בוצע ✓</span>
+        </li>
+        {% elif status.is_approved %}
+        <li class="step-now">
+            <div><strong>רכישת מנוי</strong><p>בוחרים מנוי חודשי או שנתי.</p></div>
+            <a class="btn btn-small" href="{{ url_for('subscription') }}">לרכישה</a>
+        </li>
+        {% else %}
+        <li class="step-later">
+            <div><strong>רכישת מנוי</strong><p>ייפתח אחרי אישור המנהל.</p></div>
+            <span class="badge">עוד לא זמין</span>
+        </li>
+        {% endif %}
     </ol>
-    <a class="btn" href="{{ url_for('subscription') }}">למנוי ולהצהרת הבריאות</a>
 </div>
