@@ -1,43 +1,72 @@
 {% extends "base.html" %}
 {% block title %}דוחות - FITTAU{% endblock %}
+
+{# תרשים עמודות: כל עמודה היא SVG קטן (HTML בלבד, בלי JavaScript).
+   הגובה שלה חושב ב-app.py בפונקציה add_bars #}
+{% macro columns(rows, field, title, unit='') %}
+<figure class="chart">
+    <figcaption>{{ title }}</figcaption>
+    <ul class="bars">
+        {% for row in rows %}
+        <li>
+            <strong class="num">{% if unit == 'money' %}{{ row[field]|money }}{% else %}{{ row[field] }}{% endif %}</strong>
+            <svg viewBox="0 0 40 {{ chart_height }}" preserveAspectRatio="none" aria-hidden="true">
+                <rect x="0" width="40" y="{{ chart_height - row['bar_' + field] }}" height="{{ row['bar_' + field] }}"></rect>
+            </svg>
+            <span>{{ row.month_text or row.name or (row.day_name ~ ' ' ~ row.time_text) }}</span>
+        </li>
+        {% endfor %}
+    </ul>
+</figure>
+{% endmacro %}
 {% block content %}
     <h1>דוחות</h1>
 
     {# --- מספרים כלליים --- #}
-    <div class="card wide">
-        <h2>מנויים היום</h2>
-        <table>
-            <tr><th>מנויים פעילים (מנוי בתוקף)</th><th>מתאמנים מאושרים בלי מנוי בתוקף</th><th>ממתינים לאישור</th></tr>
-            <tr><td>{{ summary.active }}</td><td>{{ summary.inactive }}</td><td>{{ summary.pending }}</td></tr>
-        </table>
+    <div class="tiles">
+        <div class="card tile"><strong class="tile-number num">{{ summary.active }}</strong><span>מנויים בתוקף</span></div>
+        <div class="card tile"><strong class="tile-number num">{{ summary.inactive }}</strong><span>מתאמנים מאושרים בלי מנוי בתוקף</span></div>
+        <div class="card tile"><strong class="tile-number num">{{ summary.pending }}</strong><span>ממתינים לאישור</span></div>
     </div>
 
     {# --- דוח 1: הכנסות --- #}
     <div class="card wide">
         <h2>דוח 1: הכנסות לפי חודש</h2>
         <p>מנויים לפי חודש הרכישה. תשלומים נוספים לפי חודש האימון, כולל הרשמות שבוטלו (התשלום לא מוחזר).</p>
-        <table>
+        {% if conclusions.income %}<p class="conclusion">{{ conclusions.income }}</p>
+        {{ columns(income_rows[:6]|reverse|list, 'total', 'סך ההכנסות ב-6 החודשים האחרונים (₪)', 'money') }}{% endif %}
+        <details>
+            <summary>לטבלה המלאה</summary>
+            <div class="table-wrap">
+            <table>
             <tr><th>חודש</th><th>רכישות מנוי</th><th>הכנסות ממנויים</th><th>הרשמות בתשלום</th><th>הכנסות נוספות</th><th>סה"כ</th></tr>
             {% for row in income_rows %}
             <tr>
                 <td>{{ row.month_text }}</td>
                 <td>{{ row.purchases }}</td>
-                <td>{{ row.subscriptions }} ₪</td>
+                <td>{{ row.subscriptions|money }}</td>
                 <td>{{ row.paid_registrations }}</td>
-                <td>{{ row.extra }} ₪</td>
-                <td><strong>{{ row.total }} ₪</strong></td>
+                <td>{{ row.extra|money }}</td>
+                <td><strong>{{ row.total|money }}</strong></td>
             </tr>
             {% else %}
             <tr><td colspan="6">אין עדיין הכנסות.</td></tr>
             {% endfor %}
-        </table>
+            </table>
+            </div>
+        </details>
     </div>
 
     {# --- דוח 2: הרשמות וביטולים --- #}
     <div class="card wide">
         <h2>דוח 2: הרשמות וביטולים לפי חודש האימון</h2>
         <p>כולל הרשמות לאימונים עתידיים שכבר נקבעו.</p>
-        <table>
+        {% if conclusions.registrations %}<p class="conclusion">{{ conclusions.registrations }}</p>
+        {{ columns(registrations|reverse|list, 'active_count', 'מספר ההרשמות הפעילות בכל חודש') }}{% endif %}
+        <details>
+            <summary>לטבלה המלאה</summary>
+            <div class="table-wrap">
+            <table>
             <tr><th>חודש</th><th>הרשמות פעילות</th><th>ביטולים</th><th>אחוז ביטולים</th></tr>
             {% for row in registrations %}
             <tr>
@@ -49,14 +78,21 @@
             {% else %}
             <tr><td colspan="4">אין עדיין הרשמות.</td></tr>
             {% endfor %}
-        </table>
+            </table>
+            </div>
+        </details>
     </div>
 
     {# --- דוח 3: תפוסה לפי מועד קבוע --- #}
     <div class="card wide">
         <h2>דוח 3: תפוסה לפי מועד קבוע</h2>
         <p>רק אימונים שכבר התקיימו, לפי הרשמות פעילות, כולל אימונים שאף אחד לא נרשם אליהם. מהמבוקש ביותר למבוקש פחות.</p>
-        <table>
+        {% if conclusions.occupancy %}<p class="conclusion">{{ conclusions.occupancy }}</p>
+        {{ columns(occupancy[:8], 'average', '8 המועדים המבוקשים ביותר: ממוצע משתתפים לאימון') }}{% endif %}
+        <details>
+            <summary>לטבלה המלאה</summary>
+            <div class="table-wrap">
+            <table>
             <tr><th>יום</th><th>שעה</th><th>סוג</th><th>אימונים שהתקיימו</th><th>ממוצע משתתפים לאימון</th></tr>
             {% for s in occupancy %}
             <tr>
@@ -69,14 +105,21 @@
             {% else %}
             <tr><td colspan="5">עוד לא התקיימו אימונים.</td></tr>
             {% endfor %}
-        </table>
+            </table>
+            </div>
+        </details>
     </div>
 
     {# --- דוח 4: פעילות מאמנים --- #}
     <div class="card wide">
         <h2>דוח 4: פעילות מאמנים</h2>
         <p>אימונים שכל מאמן העביר בפועל, וההרשמות הפעילות אליהם. ממוין לפי סך האימונים.</p>
-        <table>
+        {% if conclusions.trainers %}<p class="conclusion">{{ conclusions.trainers }}</p>
+        {{ columns(trainer_rows, 'total', 'מספר האימונים שהעביר כל מאמן') }}{% endif %}
+        <details>
+            <summary>לטבלה המלאה</summary>
+            <div class="table-wrap">
+            <table>
             <tr><th>מאמן</th><th>אימונים רגילים</th><th>הרשמות לרגילים</th><th>אימונים מיוחדים</th><th>הרשמות למיוחדים</th><th>סה"כ אימונים</th></tr>
             {% for t in trainer_rows %}
             <tr>
@@ -90,6 +133,8 @@
             {% else %}
             <tr><td colspan="6">עוד לא התקיימו אימונים.</td></tr>
             {% endfor %}
-        </table>
+            </table>
+            </div>
+        </details>
     </div>
 {% endblock %}

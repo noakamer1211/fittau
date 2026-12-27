@@ -6,16 +6,16 @@
     {% if error %}<p class="error">{{ error }}</p>{% endif %}
 
     <div class="card wide">
-        <table>
+        <table class="stack">
             <tr><th>סוג</th><th>דרגת קושי</th><th>מקסימום משתתפים</th><th>מחיר הרשמה בתשלום</th><th>מאמנים פעילים מוסמכים</th><th></th></tr>
             {% for t in types %}
             <tr>
                 <td>{{ t.type_name }}</td>
-                <td>{{ t.difficulty }}/5</td>
-                <td>{{ t.max_participants }}</td>
-                <td>{{ t.registration_price }} ₪</td>
-                <td>{% if t.trainers_count == 0 %}<span class="warning">אין (אי אפשר לשבץ)</span>{% else %}{{ t.trainers_count }}{% endif %}</td>
-                <td><a href="{{ url_for('edit_special_type', type_name=t.type_name) }}">עדכון</a></td>
+                <td data-label='דרגת קושי'>{{ t.difficulty }}/5</td>
+                <td data-label='מקסימום משתתפים'>{{ t.max_participants }}</td>
+                <td data-label='מחיר הרשמה בתשלום'>{{ t.registration_price|money }}</td>
+                <td data-label='מאמנים פעילים מוסמכים'>{% if t.trainers_count == 0 %}<span class="warning">אין (אי אפשר לשבץ)</span>{% else %}{{ t.trainers_count }}{% endif %}</td>
+                <td><a class="btn btn-secondary btn-small" href="{{ url_for('edit_special_type', type_name=t.type_name) }}">עדכון</a></td>
             </tr>
             {% endfor %}
         </table>

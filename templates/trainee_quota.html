@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}המכסה מלאה - FITTAU{% endblock %}
+{% block content %}
+    {# מוצג כשמנסים להירשם לאימון רגיל אחרי שהמכסה השבועית נגמרה #}
+    <div class="card">
+        <h1>אי אפשר להירשם לאימון הזה</h1>
+        <p>המנוי כולל עד {{ limit }} אימונים רגילים בשבוע, וכבר נרשמת ל-{{ limit }} אימונים בשבוע של
+           {{ sunday.strftime('%d.%m') }} עד {{ saturday.strftime('%d.%m') }}.</p>
+        <p><strong>מה אפשר לעשות?</strong></p>
+        <ul>
+            <li>להירשם לאימון מיוחד, שלא נספר במכסה.</li>
+            <li>להירשם לאימון רגיל בשבוע אחר.</li>
+            <li>לבטל אימון אחר בשבוע הזה, ואז להירשם לאימון הזה.</li>
+        </ul>
+        <div class="actions">
+            <a class="btn" href="{{ url_for('schedule', week=week) }}">חזרה ללוח</a>
+            <a class="btn btn-secondary" href="{{ url_for('my_workouts') }}">האימונים שלי</a>
+        </div>
+    </div>
+{% endblock %}

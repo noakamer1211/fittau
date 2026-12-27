@@ -7,8 +7,10 @@
         <p>{{ text }}</p>
         <form method="post" action="{{ action }}">
             <input type="hidden" name="confirm" value="yes">
-            <button>כן, לאשר</button>
+            <div class="actions">
+                <button class="btn-danger">כן, לאשר</button>
+                <a class="btn btn-secondary" href="{{ back }}">חזרה</a>
+            </div>
         </form>
-        <p><a href="{{ back }}">ביטול וחזרה</a></p>
     </div>
 {% endblock %}

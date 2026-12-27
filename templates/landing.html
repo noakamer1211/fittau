@@ -49,8 +49,8 @@
         {% for plan in plans %}
         <div class="card step">
             <h3>מנוי {{ plan.plan_name }}</h3>
-            <p class="price num">{{ plan.price|int }} ₪</p>
-            <p class="muted">ל-{{ plan.duration_months }} {% if plan.duration_months == 1 %}חודש{% else %}חודשים{% endif %}</p>
+            <p class="price num">{{ plan.price|money }}</p>
+            <p class="muted">{% if plan.duration_months == 1 %}לחודש אחד{% else %}ל-{{ plan.duration_months }} חודשים{% endif %}</p>
         </div>
         {% endfor %}
     </div>

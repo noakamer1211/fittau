@@ -15,6 +15,7 @@
     --text-muted: #444444;  /* טקסט משני */
     --text-inverse: #FFFFFF;/* טקסט על רקע שחור */
     --line: #DDE3E5;        /* קווים וגבולות */
+    --line-field: #7F898D;  /* מסגרת של שדה בטופס: כהה מספיק כדי לראות אותה */
     --disabled-bg: #E4E8E9;
     --disabled-text: #555555;
     --success: #1E7B3A;     /* הודעות הצלחה בלבד */
@@ -258,6 +259,40 @@ button:hover,
     opacity: 1;
 }
 
+/* פעולה שמבטלת או מסירה: מסגרת וטקסט אדומים. זה הצבע היחיד באתר מלבד שחור, אפור והודעות */
+.btn-danger {
+    background: transparent;
+    border-color: var(--error);
+    color: var(--error);
+}
+
+.btn-danger:hover {
+    background: var(--error);
+    color: var(--text-inverse);
+    opacity: 1;
+}
+
+/* כפתור אפור, כשאי אפשר להירשם (לחיצה מסבירה למה) */
+.btn-quiet {
+    background: transparent;
+    border-color: transparent;
+    color: var(--disabled-text);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+/* כמה כפתורים בשורה */
+.actions,
+.row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-3);
+}
+
+.row-actions { gap: var(--s-2); }
+.actions button { margin-top: 0; }
+
 /* כפתור קטן (למשל בתוך שורה של טבלה) */
 .btn-small {
     padding: 8px 18px;
@@ -326,7 +361,7 @@ select {
     min-height: var(--tap);
     margin-top: var(--s-1);
     padding: var(--s-2) var(--s-4);
-    border: 2px solid var(--line);
+    border: 2px solid var(--line-field);
     border-radius: var(--r-field);
     background: var(--surface);
     color: var(--text);
@@ -369,6 +404,15 @@ label.checkbox input {
 
 form button {
     margin-top: var(--s-2);
+}
+
+form + p { margin-top: var(--s-5); }
+
+.two-fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: end;
+    gap: var(--s-4);
 }
 
 /* =========================================================
@@ -626,22 +670,76 @@ td button {
     .cta-title { font-size: var(--fs-88); }
 }
 
-/* ---------------------------------------------------------------
-   14. דף המתאמן: חלקים בדף אחד (הניווט קופץ אליהם בעוגן #)
-   --------------------------------------------------------------- */
-html { scroll-behavior: smooth; }
-.trainee-section {
-    margin-top: 48px;
-    scroll-margin-top: 16px;
-}
-.trainee-section > h2 {
-    font-size: 2rem;
-    margin-bottom: 12px;
+/* =========================================================
+   14. דפי המתאמן
+   ========================================================= */
+/* אריחים עם מספר גדול (בית של המתאמן, דוחות) */
+.tiles,
+.action-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--s-4);
+    margin-bottom: var(--s-5);
 }
 
-/* ---------------------------------------------------------------
-   15. לוח אימונים שבועי (ראשון עד שבת), מעבר בין שבועות בקישורים
-   --------------------------------------------------------------- */
+.tiles .card,
+.action-grid .card {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+}
+
+.tile {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-1);
+    text-decoration: none;
+}
+
+.tile-number {
+    font-size: var(--fs-44);
+    font-weight: 800;
+    line-height: 1.2;
+}
+
+.next-list {
+    list-style: none;
+    margin: 0 0 var(--s-5);
+    padding: 0;
+}
+
+.next-list li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-1) var(--s-5);
+    padding: var(--s-3) 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.todo { margin: 0 0 var(--s-5); padding-inline-start: var(--s-5); }
+.todo li { margin-bottom: var(--s-2); }
+
+/* סיכום במסך התשלום */
+.summary {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: baseline;
+    gap: var(--s-2) var(--s-5);
+    margin: 0 0 var(--s-5);
+    padding: var(--s-4);
+    border-radius: var(--r-field);
+    background: var(--bg);
+}
+.summary dt { color: var(--text-muted); }
+.summary dd { margin: 0; font-weight: 700; }
+
+/* סטטוס בתוך טבלה */
+.status { color: var(--text-muted); white-space: nowrap; }
+.status-on { color: var(--success); font-weight: 700; }
+
+/* =========================================================
+   15. לוח אימונים שבועי
+   ========================================================= */
 .week-nav {
     display: flex;
     justify-content: space-between;
@@ -649,14 +747,25 @@ html { scroll-behavior: smooth; }
     gap: var(--s-3);
     margin: var(--s-4) 0;
 }
-.week-table {
-    table-layout: fixed;
-    min-width: 900px;
+
+.week-desktop { display: none; }
+
+.day { max-width: none; padding: var(--s-4); }
+.day h2 { font-size: var(--fs-18); }
+.day-row {
+    display: grid;
+    grid-template-columns: 56px 1fr;
+    align-items: start;
+    gap: var(--s-2);
+    margin-bottom: var(--s-2);
 }
+.day-time { padding-top: var(--s-2); }
+
+.week-table { table-layout: fixed; }
 .week-table th,
 .week-table td {
     vertical-align: top;
-    padding: var(--s-2);
+    padding: var(--s-2) var(--s-1);
     text-align: center;
 }
 .week-table th:first-child {
@@ -664,19 +773,30 @@ html { scroll-behavior: smooth; }
     text-align: start;
     white-space: nowrap;
 }
+
 .slot {
     display: flex;
     flex-direction: column;
     gap: 2px;
-    padding: var(--s-2);
+    padding: var(--s-3) var(--s-2);
+    border: 2px solid var(--line);
     border-radius: var(--r-field);
-    background: var(--bg);
-    font-size: 0.85rem;
-    line-height: 1.35;
+    background: var(--surface);
+    font-size: var(--fs-14);
+    line-height: 1.4;
+    text-align: center;
 }
-.slot-special {
-    border: 1.5px solid var(--text);
+.slot-special { border-color: var(--text); }
+.slot-mine { background: var(--bg); }
+
+/* אי אפשר להירשם: מלא, בוטל, או שהמכסה השבועית נגמרה */
+.slot-off {
+    border-color: var(--disabled-bg);
+    background: var(--disabled-bg);
+    color: var(--disabled-text);
 }
+.slot-note { font-weight: 700; padding: var(--s-2) 0; }
+
 .slot form {
     margin: var(--s-1) 0 0;
     display: flex;
@@ -687,11 +807,85 @@ html { scroll-behavior: smooth; }
 .slot button {
     margin-top: 0;
     padding: 6px 14px;
-    font-size: 0.85rem;
+    font-size: var(--fs-14);
 }
-.slot .success,
-.slot .warning {
-    padding: 2px 8px;
-    border-inline-start-width: 3px;
-    font-size: 0.8rem;
+
+/* =========================================================
+   16. תרשימי עמודות בדוחות
+   ========================================================= */
+.conclusion {
+    max-width: none;
+    padding: var(--s-4);
+    border-radius: var(--r-field);
+    background: var(--bg);
+}
+.chart { margin: var(--s-5) 0; }
+.chart figcaption { font-weight: 700; margin-bottom: var(--s-4); }
+.bars {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    align-items: flex-end;
+    gap: var(--s-1);
+}
+.bars li {
+    flex: 1;
+    min-width: 0;
+    max-width: 120px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    font-size: var(--fs-12);
+    line-height: 1.3;
+}
+.bars svg {
+    display: block;
+    width: 70%;
+    height: 200px;
+    margin: var(--s-1) 0 var(--s-2);
+    border-bottom: 2px solid var(--text);
+}
+.bars rect { fill: var(--text); }
+.bars span { min-height: 2.6em; }
+
+summary {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap);
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+
+@media (max-width: 767px) {
+    /* טבלה בטלפון: כל שורה הופכת לכרטיס, וכל הפרטים נראים בלי גלילה לצד */
+    .stack tr:first-child { display: none; }
+    .stack tr:only-child { display: block; }
+    .stack tr { display: block; padding: var(--s-3) 0; border-bottom: 1px solid var(--line); }
+    .stack td { display: inline-block; padding: 0; margin-inline-end: var(--s-4); border: 0; overflow-wrap: anywhere; }
+    .stack td:first-child { display: block; font-weight: 700; }
+    .stack td.row-actions:last-child { display: flex; }
+    .stack td[data-label]::before { content: attr(data-label) ": "; color: var(--text-muted); }
+    .stack td:last-child { display: block; margin-top: var(--s-2); }
+    /* הניווט יורד שורה, כדי שכל הקישורים ייראו */
+    .topnav ul { flex-wrap: wrap; gap: 0; }
+    .topnav a { padding: 0 var(--s-3); }
+    .bars { gap: 2px; }
+    .bars strong { font-size: 10px; }
+    .bars span { font-size: 11px; }
+}
+
+@media (min-width: 768px) {
+    .tiles { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+    .action-grid { grid-template-columns: repeat(2, 1fr); }
+    .bars li { font-size: var(--fs-14); }
+}
+
+@media (min-width: 1024px) {
+    .action-grid { grid-template-columns: repeat(3, 1fr); }
+    .week-desktop { display: block; }
+    .week-mobile { display: none; }
 }

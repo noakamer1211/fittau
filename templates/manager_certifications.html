@@ -4,7 +4,7 @@
     <div class="card">
         <h1>הסמכות של {{ trainer.first_name }} {{ trainer.last_name }}</h1>
         {% if error %}<p class="error">{{ error }}</p>{% endif %}
-        <p>סמן/י את סוגי האימונים המיוחדים שהמאמן מוסמך להעביר:</p>
+        <p>סמנו את סוגי האימונים המיוחדים שהמאמן מוסמך להעביר:</p>
         <form method="post" action="{{ url_for('trainer_certifications', trainer_id=trainer.trainer_id) }}">
             {% for t in types %}
             <label class="checkbox">

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}תשלום - FITTAU{% endblock %}
+{% block content %}
+    {# מסך תשלום: לרכישת מנוי (kind = plan) או לאימון מיוחד בתשלום (kind = workout).
+       אין סליקה אמיתית. לשדות הכרטיס אין name, ולכן הדפדפן לא שולח אותם לשרת והם לא נשמרים #}
+    <div class="card">
+        <h1>תשלום</h1>
+        <dl class="summary">
+            {% if kind == 'plan' %}
+            <dt>מסלול</dt><dd>מנוי {{ plan.plan_name }}</dd>
+            <dt>תקופה</dt><dd>{{ plan.start.strftime('%d.%m.%Y') }} עד {{ plan.end.strftime('%d.%m.%Y') }}</dd>
+            {% else %}
+            <dt>אימון</dt><dd>{{ workout.special_type_name }}</dd>
+            <dt>מועד</dt><dd>יום {{ workout.day_name }}, {{ workout.date_text }}, <bdi dir="ltr">{{ workout.time_text }}–{{ workout.end_text }}</bdi></dd>
+            {% endif %}
+            <dt>לתשלום</dt><dd class="price num">{{ price|money }}</dd>
+        </dl>
+        {% if kind == 'workout' %}
+        <p class="warning">כבר ניצלת את 2 האימונים המיוחדים ללא תשלום בחודש הזה. התשלום לא מוחזר בביטול.</p>
+        {% endif %}
+        <p class="muted">זהו תשלום לדוגמה. אין להזין פרטי כרטיס אמיתיים, והפרטים לא נשמרים.</p>
+        <form method="post" action="{% if kind == 'plan' %}{{ url_for('buy_subscription') }}{% else %}{{ url_for('register_workout') }}{% endif %}">
+            {% if kind == 'plan' %}
+            <input type="hidden" name="plan_name" value="{{ plan.plan_name }}">
+            {% else %}
+            <input type="hidden" name="day_of_week" value="{{ workout.day_of_week }}">
+            <input type="hidden" name="start_time" value="{{ workout.time_text }}">
+            <input type="hidden" name="workout_date" value="{{ workout.date_iso }}">
+            <input type="hidden" name="week" value="{{ week or 0 }}">
+            {% endif %}
+            <input type="hidden" name="confirm_payment" value="yes">
+            <label>מספר כרטיס (16 ספרות)
+                <input type="text" dir="ltr" placeholder="0000000000000000" pattern="[0-9]{16}" maxlength="16" autocomplete="off" title="16 ספרות, בלי רווחים" required>
+            </label>
+            <div class="two-fields">
+                <label>תוקף
+                    <input type="text" dir="ltr" placeholder="MM/YY" pattern="(0[1-9]|1[0-2])/[0-9]{2}" maxlength="5" autocomplete="off" title="חודש ושנה, למשל 08/29" required>
+                </label>
+                <label>3 ספרות בגב הכרטיס
+                    <input type="text" dir="ltr" placeholder="000" pattern="[0-9]{3}" maxlength="3" autocomplete="off" title="3 ספרות" required>
+                </label>
+            </div>
+            <div class="actions">
+                <button>תשלום {{ price|money }}</button>
+                <a class="btn btn-secondary" href="{% if kind == 'plan' %}{{ url_for('subscription') }}{% else %}{{ url_for('schedule', week=week) }}{% endif %}">חזרה</a>
+            </div>
+        </form>
+    </div>
+{% endblock %}
