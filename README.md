@@ -13,7 +13,7 @@
 
 ## משתמשי בדיקה (מנתוני ההתחלה)
 - מנהל: `manager1@fittau.co.il` / `admin123`
-- מתאמן עם מנוי: `trainee02@example.com` / `pass1234`
+- מתאמן עם מנוי: `trainee01@example.com` / `pass1234`
 - מתאמן שממתין לאישור: `trainee61@example.com` / `pass1234`
 
 ## מה יש באתר
