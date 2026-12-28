@@ -109,6 +109,9 @@ a {
     font-variant-numeric: tabular-nums;
 }
 
+/* תא שלא נשבר לשתי שורות (מספר טלפון) */
+.nowrap { white-space: nowrap; }
+
 /* כותרת ענק באנגלית של חלק בעמוד (THE CLASSES, MEMBERSHIP...) */
 .section-title {
     font-family: var(--font-display);
@@ -194,7 +197,7 @@ a {
     gap: var(--s-4);
 }
 
-/* FITTAU בכתב במקום תמונת לוגו */
+/* הלוגו הוא תמונה (static/logo.png). הגופן כאן משמש רק לטקסט החלופי, אם התמונה לא נטענת */
 .logo {
     font-family: var(--font-logo);
     font-size: var(--fs-32);
@@ -205,6 +208,11 @@ a {
     line-height: 1;
     /* המילה באנגלית, אז היא נכתבת משמאל לימין גם בדף עברי */
     direction: ltr;
+}
+
+.logo img {
+    display: block;
+    height: 44px;
 }
 
 .header-actions {
@@ -506,6 +514,8 @@ td button {
     font-size: var(--fs-24);
 }
 
+.site-footer .logo img { height: 36px; }
+
 /* =========================================================
    11. מסכים גדולים יותר (העיצוב מתחיל מהטלפון)
    ========================================================= */
@@ -521,6 +531,7 @@ td button {
 
 @media (min-width: 1024px) {
     .logo { font-size: var(--fs-44); }
+    .site-header .logo img { height: 56px; }
 }
 
 /* =========================================================

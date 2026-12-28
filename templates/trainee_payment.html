@@ -16,7 +16,7 @@
             <dt>לתשלום</dt><dd class="price num">{{ price|money }}</dd>
         </dl>
         {% if kind == 'workout' %}
-        <p class="warning">כבר ניצלת את 2 האימונים המיוחדים ללא תשלום בחודש הזה. התשלום לא מוחזר בביטול.</p>
+        <p class="warning">כבר ניצלת את 2 האימונים המיוחדים ללא תשלום בחודש {{ month_name }}. התשלום לא מוחזר בביטול.</p>
         {% endif %}
         <p class="muted">זהו תשלום לדוגמה. אין להזין פרטי כרטיס אמיתיים, והפרטים לא נשמרים.</p>
         <form method="post" action="{% if kind == 'plan' %}{{ url_for('buy_subscription') }}{% else %}{{ url_for('register_workout') }}{% endif %}">

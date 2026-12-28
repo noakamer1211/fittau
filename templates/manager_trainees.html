@@ -14,7 +14,7 @@
                 <td>{{ t.first_name }} {{ t.last_name }}</td>
                 <td data-label='ת"ז'>{{ t.trainee_id }}</td>
                 <td data-label='דוא"ל'>{{ t.email }}</td>
-                <td data-label='טלפון'>{{ t.phone }}</td>
+                <td class='nowrap' data-label='טלפון'>{{ t.phone }}</td>
                 <td data-label='נרשם ב-'>{{ t.registration_date.strftime('%d.%m.%Y') }}</td>
                 <td>
                     <form method="post" action="{{ url_for('approve_trainee', trainee_id=t.trainee_id) }}">
@@ -32,13 +32,15 @@
     <div class="card wide">
         <h2>פרטי מנויים ({{ trainees|length }} מתאמנים מאושרים)</h2>
         <table class="stack">
-            <tr><th>שם</th><th>ת"ז</th><th>דוא"ל</th><th>טלפון</th><th>הצהרת בריאות</th><th>מנוי נוכחי</th><th>סטטוס</th></tr>
+            <tr><th>שם</th><th>ת"ז</th><th>דוא"ל</th><th>טלפון</th><th>תאריך לידה</th><th>כתובת</th><th>הצהרת בריאות</th><th>מנוי נוכחי</th><th>מנוי עתידי</th><th>סטטוס</th></tr>
             {% for t in trainees %}
             <tr>
                 <td>{{ t.first_name }} {{ t.last_name }}</td>
                 <td data-label='ת"ז'>{{ t.trainee_id }}</td>
                 <td data-label='דוא"ל'>{{ t.email }}</td>
-                <td data-label='טלפון'>{{ t.phone }}</td>
+                <td class='nowrap' data-label='טלפון'>{{ t.phone }}</td>
+                <td data-label='תאריך לידה'>{{ t.birth_date.strftime('%d.%m.%Y') }}</td>
+                <td data-label='כתובת'>{{ t.street }} {{ t.house_number }}, {{ t.city }}</td>
                 <td data-label='הצהרת בריאות'>{% if t.health_declaration_signed %}חתומה{% else %}לא חתומה{% endif %}</td>
                 <td data-label='מנוי נוכחי'>
                     {% if t.status.current %}
@@ -46,6 +48,13 @@
                     {% else %}
                         אין
                     {% endif %}
+                </td>
+                <td data-label='מנוי עתידי'>
+                    {% for period in t.status.future %}
+                        <div>{{ period.plan_name }}, {{ period.start.strftime('%d.%m.%Y') }} עד {{ period.end.strftime('%d.%m.%Y') }}</div>
+                    {% else %}
+                        אין
+                    {% endfor %}
                 </td>
                 <td data-label='סטטוס'>{% if t.status.is_valid %}<span class="status status-on">בתוקף</span>{% else %}<span class="status">לא בתוקף</span>{% endif %}</td>
             </tr>
