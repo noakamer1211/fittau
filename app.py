@@ -1293,7 +1293,7 @@ def edit_workout():
                                 message="אפשר לשנות רק אימונים עתידיים."))
 
     current = db.query_one(
-        "SELECT trainer_id FROM Workouts WHERE day_of_week = %s AND start_time = %s AND workout_date = %s",
+        "SELECT trainer_id, manager_id FROM Workouts WHERE day_of_week = %s AND start_time = %s AND workout_date = %s",
         (workout["day_of_week"], workout["start_time"], workout["workout_date"]))
     error = None
     if request.method == "POST":
@@ -1307,11 +1307,14 @@ def edit_workout():
         if error is None:
             error = check_trainer_for_workout(trainer_id, new_type)
         if error is None:
-            # שומרים את המנהל שביצע את השינוי (ולא את מי ששיבץ בהתחלה)
+            # שומרים את המנהל האחרון ששיבץ או החליף מאמן. אם המאמן לא התחלף, המנהל נשאר כמו שהיה
+            manager_id = current["manager_id"]
+            if trainer_id != current["trainer_id"]:
+                manager_id = session["user_id"]
             db.execute(
                 """UPDATE Workouts SET trainer_id = %s, special_type_name = %s, manager_id = %s
                    WHERE day_of_week = %s AND start_time = %s AND workout_date = %s""",
-                (trainer_id, new_type, session["user_id"], workout["day_of_week"],
+                (trainer_id, new_type, manager_id, workout["day_of_week"],
                  workout["start_time"], workout["workout_date"]))
             return redirect(url_for("manager_workouts", date=workout["date_iso"],
                                     message="האימון עודכן. ההרשמות לאימון נשמרו."))

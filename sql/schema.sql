@@ -116,7 +116,9 @@ CREATE TABLE Workouts (
     FOREIGN KEY (day_of_week, start_time) REFERENCES FixedSlots(day_of_week, start_time),
     FOREIGN KEY (trainer_id)        REFERENCES Trainers(trainer_id),
     FOREIGN KEY (manager_id)        REFERENCES Managers(manager_id),
-    FOREIGN KEY (special_type_name) REFERENCES SpecialTypes(type_name)
+    FOREIGN KEY (special_type_name) REFERENCES SpecialTypes(type_name),
+    -- היום בשבוע חייב להתאים לתאריך (1 = ראשון)
+    CHECK (day_of_week = DAYOFWEEK(workout_date))
 );
 
 -- 10. הרשמות (קשר N:M בין מתאמן לאימון)
