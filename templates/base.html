@@ -5,7 +5,7 @@
     {# בלי השורה הזאת, הטלפון מציג את האתר מוקטן כמו במחשב #}
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}FITTAU{% endblock %}</title>
-    {# הגופנים מ-Google Fonts: Oswald ללוגו, Outfit לכותרות באנגלית, Rubik לטקסט בעברית #}
+    {# הגופנים מ-Google Fonts: Oswald לשם הסטודיו בדף הנחיתה, Outfit לכותרות באנגלית, Rubik לטקסט בעברית #}
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Outfit:wght@400;600;700;800&family=Rubik:wght@400;500;700;800&display=swap">
@@ -38,10 +38,10 @@
     </nav>
     {% endif %}
 
-    {# 2. ראש הדף: FITTAU בצד אחד, כניסה/הרשמה או יציאה בצד השני #}
+    {# 2. ראש הדף: הלוגו בצד אחד, כניסה/הרשמה או יציאה בצד השני #}
     <header class="site-header">
         <div class="inner">
-            <a href="{{ url_for('homepage') }}" class="logo">FITTAU</a>
+            <a href="{{ url_for('homepage') }}" class="logo"><img src="{{ url_for('static', filename='logo.png') }}" alt="FITTAU"></a>
             <div class="header-actions">
                 {% if session.get('user_id') %}
                     <span class="hello">שלום, {{ session['first_name'] }}</span>
@@ -65,7 +65,7 @@
     {# 4. footer פשוט #}
     <footer class="site-footer">
         <div class="inner">
-            <span class="logo">FITTAU</span>
+            <span class="logo"><img src="{{ url_for('static', filename='logo-white.png') }}" alt="FITTAU"></span>
             <span>סטודיו קרוספיט</span>
         </div>
     </footer>

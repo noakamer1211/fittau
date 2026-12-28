@@ -11,8 +11,10 @@
             <input type="hidden" name="day_of_week" value="{{ workout.day_of_week }}">
             <input type="hidden" name="start_time" value="{{ workout.time_text }}">
             <input type="hidden" name="workout_date" value="{{ workout.date_iso }}">
+            <p>מאמן נוכחי: <strong>{{ workout.trainer_first_name }} {{ workout.trainer_last_name }}</strong>{% if trainer_removed %} (הוסר מהסטודיו){% endif %}</p>
             <label>מאמן
                 <select name="trainer_id" required>
+                    {% if trainer_removed %}<option value="">-- בחירת מאמן מחליף --</option>{% endif %}
                     {% for t in trainers %}
                     <option value="{{ t.trainer_id }}" {% if t.trainer_id == current_trainer %}selected{% endif %}>{{ t.first_name }} {{ t.last_name }}</option>
                     {% endfor %}

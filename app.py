@@ -172,6 +172,27 @@ def is_valid_phone(phone):
     return digits.isdigit() and digits.startswith("0") and len(digits) in (9, 10)
 
 
+# האורך המרבי של כל שדה טקסט, כמו שהוא מוגדר בטבלאות: שם השדה -> (השם בעברית, מספר תווים)
+MAX_LENGTHS = {
+    "first_name": ("השם הפרטי", 30),
+    "last_name": ("שם המשפחה", 30),
+    "email": ("הדוא\"ל", 100),
+    "password": ("הסיסמה", 255),
+    "city": ("שם העיר", 30),
+    "street": ("שם הרחוב", 50),
+    "house_number": ("מספר הבית", 10),
+    "type_name": ("שם סוג האימון", 50),
+}
+
+
+def check_lengths(form):
+    """בודק שאין שדה ארוך ממה שהטבלה יכולה לשמור. מחזיר הודעת שגיאה, או None אם הכול תקין."""
+    for field, (label, limit) in MAX_LENGTHS.items():
+        if field in form and len(form[field]) > limit:
+            return f"{label}: הטקסט ארוך מדי, אפשר עד {limit} תווים."
+    return None
+
+
 def latest_birth_date():
     """תאריך הלידה המאוחר ביותר שמותר, כטקסט YYYY-MM-DD (מי שמלאו לו היום MIN_AGE)."""
     return add_months(date.today(), -12 * MIN_AGE).isoformat()
@@ -186,6 +207,8 @@ def check_registration(form):
         return "תעודת זהות צריכה להיות 9 ספרות."
     if not is_valid_phone(form["phone"]):
         return PHONE_ERROR
+    if check_lengths(form):
+        return check_lengths(form)
     if len(form["password"]) < 6:
         return "הסיסמה צריכה להיות באורך 6 תווים לפחות."
     if form["birth_date"] > latest_birth_date():
@@ -299,6 +322,14 @@ def has_valid_subscription(trainee_id):
     return get_subscription_status(trainee_id)["is_valid"]
 
 
+def is_date_covered(trainee_id, day):
+    """האם אחת מתקופות המנוי של המתאמן (גם תקופה עתידית שכבר נרכשה) מכסה את התאריך day."""
+    for period in get_subscription_periods(trainee_id):
+        if period["start"] <= day <= period["end"]:
+            return True
+    return False
+
+
 def next_start_date(trainee_id):
     """מאיזה תאריך יתחיל מנוי שיירכש עכשיו."""
     periods = get_subscription_periods(trainee_id)
@@ -361,12 +392,11 @@ def buy_subscription():
         return render_template("trainee_payment.html", kind="plan", plan=plan, price=plan["price"])
 
     # הסכום ששולם = המחיר של המסלול ברגע הרכישה (נשמר גם אם המחיר ישתנה אחר כך)
-    try:
-        db.insert(
-            """INSERT INTO SubscriptionPurchases (trainee_id, purchase_datetime, plan_name, amount_paid)
-               VALUES (%s, %s, %s, %s)""",
-            (trainee_id, datetime.now().replace(microsecond=0), plan["plan_name"], plan["price"]))
-    except mysql.connector.IntegrityError:
+    saved = db.insert_unique(
+        """INSERT INTO SubscriptionPurchases (trainee_id, purchase_datetime, plan_name, amount_paid)
+           VALUES (%s, %s, %s, %s)""",
+        (trainee_id, datetime.now().replace(microsecond=0), plan["plan_name"], plan["price"]))
+    if not saved:
         # המפתח הוא (מתאמן, תאריך ושעת רכישה), אז שתי רכישות באותה שנייה בדיוק
         # (למשל לחיצה כפולה) נחסמות. הרכישה הראשונה כבר נשמרה.
         return trainee_page("subscription", message="הרכישה כבר נקלטה.")
@@ -387,6 +417,8 @@ def sign_health_declaration():
 # ---------------------------------------------------------------
 
 DAY_NAMES = ["", "ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"]  # 1 = ראשון
+MONTH_NAMES = ["", "ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי",
+               "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"]
 REGULAR_MAX_PARTICIPANTS = 20   # אימון רגיל: עד 20 משתתפים
 WEEKLY_REGULAR_LIMIT = 3        # עד 3 הרשמות פעילות לאימונים רגילים בשבוע
 MONTHLY_FREE_SPECIALS = 2       # 2 הרשמות ללא תשלום לאימונים מיוחדים בכל חודש
@@ -548,19 +580,24 @@ def check_registration_rules(trainee_id, workout):
     if existing:
         return "ביטלת את ההרשמה לאימון הזה, ואי אפשר להירשם אליו שוב.", None
 
-    # 4. יש מקום פנוי
+    # 4. המנוי מכסה גם את תאריך האימון (ולא רק את יום ההרשמה)
+    if not is_date_covered(trainee_id, workout["workout_date"]):
+        return ("המנוי שלך מסתיים לפני תאריך האימון. "
+                "אפשר לרכוש מנוי נוסף ב\"המנוי שלי\", ואז להירשם."), None
+
+    # 5. יש מקום פנוי
     if workout["free_places"] <= 0:
         return "האימון מלא.", None
 
     if not workout["is_special"]:
-        # 5. אימון רגיל: עד 3 הרשמות פעילות בשבוע של האימון (גם לאימונים שכבר היו)
+        # 6. אימון רגיל: עד 3 הרשמות פעילות בשבוע של האימון (גם לאימונים שכבר היו)
         sunday, saturday = week_range(workout["workout_date"])
         if count_week_regulars(trainee_id, workout["workout_date"]) >= WEEKLY_REGULAR_LIMIT:
             return (f"כבר יש לך {WEEKLY_REGULAR_LIMIT} הרשמות לאימונים רגילים בשבוע הזה "
                     f"({sunday.strftime('%d.%m')} עד {saturday.strftime('%d.%m')}).", None)
         return None, 0
 
-    # 6. אימון מיוחד: חינם אם יש פחות מ-2 הרשמות חינם פעילות בחודש של האימון
+    # 7. אימון מיוחד: חינם אם יש פחות מ-2 הרשמות חינם פעילות בחודש של האימון
     if count_free_specials(trainee_id, workout["workout_date"]) < MONTHLY_FREE_SPECIALS:
         return None, 0
     return None, workout["registration_price"]
@@ -676,6 +713,7 @@ def register_workout():
     error, price = check_registration_rules(trainee_id, workout)
     if error and workout["free_places"] > 0 and not workout["is_special"] \
             and has_valid_subscription(trainee_id) \
+            and is_date_covered(trainee_id, workout["workout_date"]) \
             and count_week_regulars(trainee_id, workout["workout_date"]) >= WEEKLY_REGULAR_LIMIT:
         # המכסה השבועית נגמרה: מסך שמסביר למה אי אפשר להירשם ומה אפשר לעשות
         sunday, saturday = week_range(workout["workout_date"])
@@ -687,16 +725,16 @@ def register_workout():
     # אימון מיוחד בתשלום: קודם מציגים את המחיר ומבקשים אישור תשלום
     if price > 0 and request.form.get("confirm_payment") != "yes":
         return render_template("trainee_payment.html", kind="workout",
-                               workout=workout, price=price)
+                               workout=workout, price=price,
+                               month_name=MONTH_NAMES[workout["workout_date"].month])
 
-    try:
-        db.insert(
-            """INSERT INTO Registrations
-                   (trainee_id, day_of_week, start_time, workout_date, status, amount_paid)
-               VALUES (%s, %s, %s, %s, 'active', %s)""",
-            (trainee_id, workout["day_of_week"], workout["start_time"],
-             workout["workout_date"], price))
-    except mysql.connector.IntegrityError:
+    saved = db.insert_unique(
+        """INSERT INTO Registrations
+               (trainee_id, day_of_week, start_time, workout_date, status, amount_paid)
+           VALUES (%s, %s, %s, %s, 'active', %s)""",
+        (trainee_id, workout["day_of_week"], workout["start_time"],
+         workout["workout_date"], price))
+    if not saved:
         # לחיצה כפולה: ההרשמה הראשונה כבר נשמרה
         return trainee_page("schedule", message="ההרשמה כבר נקלטה.", day=workout["date_iso"])
 
@@ -855,7 +893,8 @@ def manager_trainees():
         """SELECT trainee_id, first_name, last_name, email, phone, registration_date
            FROM Trainees WHERE is_approved = FALSE ORDER BY registration_date""")
     trainees = db.query(
-        """SELECT trainee_id, first_name, last_name, email, phone, health_declaration_signed
+        """SELECT trainee_id, first_name, last_name, email, phone, birth_date,
+                  city, street, house_number, health_declaration_signed
            FROM Trainees WHERE is_approved = TRUE ORDER BY first_name, last_name""")
     # לכל מתאמן מחשבים את מצב המנוי שלו היום (אותה פונקציה שמשמשת את המתאמן)
     for t in trainees:
@@ -898,6 +937,8 @@ def manager_trainers():
             error = "תעודת זהות צריכה להיות 9 ספרות."
         elif not is_valid_phone(form["phone"]):
             error = PHONE_ERROR
+        elif check_lengths(form):
+            error = check_lengths(form)
         elif form["birth_date"] >= date.today().isoformat():
             error = "תאריך הלידה צריך להיות בעבר."
         elif db.query_one("SELECT trainer_id FROM Trainers WHERE trainer_id = %s",
@@ -1016,6 +1057,8 @@ def read_special_type_form():
         return form, "יש למלא את כל השדות במספרים."
     if form["type_name"] == "":
         return form, "יש למלא שם לסוג האימון."
+    if check_lengths(form):
+        return form, check_lengths(form)
     if not 1 <= difficulty <= 5:
         return form, "דרגת הקושי צריכה להיות בין 1 ל-5."
     if not 1 <= max_participants <= 20:
@@ -1222,14 +1265,13 @@ def add_workout(form):
     error = check_trainer_for_workout(form["trainer_id"], special_type_name)
     if error:
         return error
-    try:
-        db.insert(
-            """INSERT INTO Workouts (day_of_week, start_time, workout_date, trainer_id,
-                                     manager_id, special_type_name)
-               VALUES (%s, %s, %s, %s, %s, %s)""",
-            (day_of_week, time_text, workout_date, form["trainer_id"], session["user_id"],
-             special_type_name))
-    except mysql.connector.IntegrityError:
+    saved = db.insert_unique(
+        """INSERT INTO Workouts (day_of_week, start_time, workout_date, trainer_id,
+                                 manager_id, special_type_name)
+           VALUES (%s, %s, %s, %s, %s, %s)""",
+        (day_of_week, time_text, workout_date, form["trainer_id"], session["user_id"],
+         special_type_name))
+    if not saved:
         # המפתח (יום, שעה, תאריך) מבטיח לכל היותר אימון אחד במועד קבוע בכל תאריך
         return "כבר נקבע אימון במועד הזה בתאריך הזה."
     return None
@@ -1277,18 +1319,17 @@ def edit_workout():
                                     message="האימון עודכן. ההרשמות לאימון נשמרו."))
 
     types = db.query("SELECT type_name FROM SpecialTypes ORDER BY type_name")
+    trainers = get_active_trainers()
+    # אם המאמן של האימון הוסר מהסטודיו, הוא לא ברשימה. מציגים את שמו ומבקשים לבחור מחליף
+    trainer_removed = current["trainer_id"] not in [t["trainer_id"] for t in trainers]
     return render_template("manager_workout_edit.html", workout=workout, types=types,
-                           trainers=get_active_trainers(), current_trainer=current["trainer_id"],
-                           error=error)
+                           trainers=trainers, current_trainer=current["trainer_id"],
+                           trainer_removed=trainer_removed, error=error)
 
 
 # ---------------------------------------------------------------
 # דוחות מנהל
 # ---------------------------------------------------------------
-
-MONTH_NAMES = ["", "ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי",
-               "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"]
-
 
 CHART_HEIGHT = 200  # גובה העמודה הגבוהה ביותר בתרשים, ביחידות של ה-SVG
 

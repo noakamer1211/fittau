@@ -26,7 +26,7 @@
         <h2>סוג חדש</h2>
         <form method="post" action="{{ url_for('manager_special_types') }}">
             <label>שם הסוג
-                <input type="text" name="type_name" value="{{ form.type_name or '' }}" required>
+                <input type="text" name="type_name" value="{{ form.type_name or '' }}" maxlength="50" required>
             </label>
             <label>דרגת קושי (1 עד 5)
                 <input type="number" name="difficulty" min="1" max="5" value="{{ form.difficulty or '' }}" required>
