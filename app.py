@@ -142,7 +142,7 @@ def register():
         if error:
             # מחזירים את הטופס עם הודעת השגיאה ועם מה שהמשתמש כבר מילא
             return render_template("register.html", error=error, form=form,
-                                   health_signed=health_signed, max_birth_date=latest_birth_date())
+                                   health_signed=health_signed, max_birth_date=date.today().isoformat())
 
         db.insert(
             """INSERT INTO Trainees (trainee_id, first_name, last_name, phone, birth_date,
@@ -159,10 +159,9 @@ def register():
                                email=form["email"])
 
     return render_template("register.html", form={}, health_signed=False,
-                           max_birth_date=latest_birth_date())
+                           max_birth_date=date.today().isoformat())
 
 
-MIN_AGE = 16  # הנחה שלנו: הגיל המינימלי להרשמה לסטודיו
 PHONE_ERROR = "מספר טלפון צריך להתחיל ב-0 ולהכיל 9 או 10 ספרות, למשל 050-1234567."
 
 
@@ -193,11 +192,6 @@ def check_lengths(form):
     return None
 
 
-def latest_birth_date():
-    """תאריך הלידה המאוחר ביותר שמותר, כטקסט YYYY-MM-DD (מי שמלאו לו היום MIN_AGE)."""
-    return add_months(date.today(), -12 * MIN_AGE).isoformat()
-
-
 def check_registration(form):
     """בודק את פרטי הרישום. מחזיר הודעת שגיאה, או None אם הכול תקין."""
     for value in form.values():
@@ -211,8 +205,8 @@ def check_registration(form):
         return check_lengths(form)
     if len(form["password"]) < 6:
         return "הסיסמה צריכה להיות באורך 6 תווים לפחות."
-    if form["birth_date"] > latest_birth_date():
-        return f"ההרשמה לסטודיו היא מגיל {MIN_AGE}. כדאי לבדוק את תאריך הלידה."
+    if form["birth_date"] > date.today().isoformat():
+        return "תאריך הלידה לא יכול להיות בעתיד."
 
     # תעודת זהות ודוא"ל ייחודיים לכל המשתמשים: גם מתאמנים וגם מנהלים
     taken_id = db.query_one(
@@ -1293,7 +1287,7 @@ def edit_workout():
                                 message="אפשר לשנות רק אימונים עתידיים."))
 
     current = db.query_one(
-        "SELECT trainer_id FROM Workouts WHERE day_of_week = %s AND start_time = %s AND workout_date = %s",
+        "SELECT trainer_id, manager_id FROM Workouts WHERE day_of_week = %s AND start_time = %s AND workout_date = %s",
         (workout["day_of_week"], workout["start_time"], workout["workout_date"]))
     error = None
     if request.method == "POST":
@@ -1307,11 +1301,14 @@ def edit_workout():
         if error is None:
             error = check_trainer_for_workout(trainer_id, new_type)
         if error is None:
-            # שומרים את המנהל שביצע את השינוי (ולא את מי ששיבץ בהתחלה)
+            # שומרים את המנהל האחרון ששיבץ או החליף מאמן. אם המאמן לא התחלף, המנהל נשאר כמו שהיה
+            manager_id = current["manager_id"]
+            if trainer_id != current["trainer_id"]:
+                manager_id = session["user_id"]
             db.execute(
                 """UPDATE Workouts SET trainer_id = %s, special_type_name = %s, manager_id = %s
                    WHERE day_of_week = %s AND start_time = %s AND workout_date = %s""",
-                (trainer_id, new_type, session["user_id"], workout["day_of_week"],
+                (trainer_id, new_type, manager_id, workout["day_of_week"],
                  workout["start_time"], workout["workout_date"]))
             return redirect(url_for("manager_workouts", date=workout["date_iso"],
                                     message="האימון עודכן. ההרשמות לאימון נשמרו."))
