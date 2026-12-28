@@ -422,6 +422,7 @@ MONTH_NAMES = ["", "ינואר", "פברואר", "מרץ", "אפריל", "מאי
 REGULAR_MAX_PARTICIPANTS = 20   # אימון רגיל: עד 20 משתתפים
 WEEKLY_REGULAR_LIMIT = 3        # עד 3 הרשמות פעילות לאימונים רגילים בשבוע
 MONTHLY_FREE_SPECIALS = 2       # 2 הרשמות ללא תשלום לאימונים מיוחדים בכל חודש
+QUOTA_ERROR = f"כבר יש לך {WEEKLY_REGULAR_LIMIT} הרשמות לאימונים רגילים"  # תחילת ההודעה על המכסה השבועית
 REGISTRATION_WINDOW = timedelta(days=14)  # אפשר להירשם עד 14 × 24 שעות קדימה
 WORKOUT_LENGTH = timedelta(minutes=60)     # משך כל אימון (קבוע, לא שמור בטבלה)
 
@@ -593,7 +594,7 @@ def check_registration_rules(trainee_id, workout):
         # 6. אימון רגיל: עד 3 הרשמות פעילות בשבוע של האימון (גם לאימונים שכבר היו)
         sunday, saturday = week_range(workout["workout_date"])
         if count_week_regulars(trainee_id, workout["workout_date"]) >= WEEKLY_REGULAR_LIMIT:
-            return (f"כבר יש לך {WEEKLY_REGULAR_LIMIT} הרשמות לאימונים רגילים בשבוע הזה "
+            return (f"{QUOTA_ERROR} בשבוע הזה "
                     f"({sunday.strftime('%d.%m')} עד {saturday.strftime('%d.%m')}).", None)
         return None, 0
 
@@ -711,10 +712,7 @@ def register_workout():
         return trainee_page("schedule", error="האימון לא נמצא.")
 
     error, price = check_registration_rules(trainee_id, workout)
-    if error and workout["free_places"] > 0 and not workout["is_special"] \
-            and has_valid_subscription(trainee_id) \
-            and is_date_covered(trainee_id, workout["workout_date"]) \
-            and count_week_regulars(trainee_id, workout["workout_date"]) >= WEEKLY_REGULAR_LIMIT:
+    if error and error.startswith(QUOTA_ERROR):
         # המכסה השבועית נגמרה: מסך שמסביר למה אי אפשר להירשם ומה אפשר לעשות
         sunday, saturday = week_range(workout["workout_date"])
         return render_template("trainee_quota.html", workout=workout, limit=WEEKLY_REGULAR_LIMIT,
