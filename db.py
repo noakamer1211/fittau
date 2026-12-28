@@ -1,8 +1,10 @@
 # db.py - חיבור לבסיס הנתונים MySQL.
 # הקובץ זהה לקובץ db.py מתרגול 6 בקורס: פונקציות עזר להרצת שאילתות.
+# הפונקציה insert_unique בסוף הקובץ היא מתרגול 7.
 from contextlib import contextmanager
 import mysql.connector
 from flask import current_app, g
+from mysql.connector import IntegrityError, errorcode
 
 
 def get_db():
@@ -61,3 +63,15 @@ def insert(sql, params=()):
     with get_cursor() as cur:
         cur.execute(sql, params)
         return cur.lastrowid
+
+
+def insert_unique(sql, params):
+    """מריץ INSERT. מחזיר True אם השורה נשמרה, ו-False אם כבר יש שורה עם אותו מפתח.
+    כל שגיאה אחרת נזרקת הלאה, כדי שלא נציג אותה בטעות ככפילות."""
+    try:
+        execute(sql, params)
+    except IntegrityError as error:
+        if error.errno != errorcode.ER_DUP_ENTRY:
+            raise
+        return False
+    return True

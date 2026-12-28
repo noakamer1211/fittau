@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}לוח אימונים - FITTAU{% endblock %}
+
+{# 3 שדות המפתח של האימון, כשדות נסתרים #}
+{% macro key_fields(w) %}
+<input type="hidden" name="day_of_week" value="{{ w.day_of_week }}">
+<input type="hidden" name="start_time" value="{{ w.time_text }}">
+<input type="hidden" name="workout_date" value="{{ w.date_iso }}">
+{% endmacro %}
+
+{% block content %}
+    <h1>לוח אימונים</h1>
+    {% if message %}<p class="success">{{ message }}</p>{% endif %}
+    {% if error %}<p class="error">{{ error }}</p>{% endif %}
+    {% if not status.is_valid %}
+        {% include "trainee_missing.html" %}
+    {% else %}
+        {# בחירת יום: קישורים רגילים עם ?day=, בלי JavaScript #}
+        <nav class="day-nav" aria-label="בחירת יום">
+            <ul class="day-tabs">
+                {% for t in tabs %}
+                <li>
+                    {% if t.is_open %}
+                    <a href="{{ url_for('schedule', day=t.date_iso) }}" {% if t.is_chosen %}aria-current="date"{% endif %}>
+                        <strong>{{ t.day_name }}</strong><span class="num">{{ t.date_text }}</span>
+                        <span class="day-mark">{% if t.is_mine %}נרשמת{% endif %}</span>
+                    </a>
+                    {% else %}
+                    <span class="day-closed"><strong>{{ t.day_name }}</strong><span class="num">{{ t.date_text }}</span></span>
+                    {% endif %}
+                </li>
+                {% endfor %}
+            </ul>
+            <div class="week-nav">
+                {% if prev_day %}<a class="btn btn-secondary btn-small" href="{{ url_for('schedule', day=prev_day) }}">השבוע הקודם</a>{% else %}<span></span>{% endif %}
+                {% if next_day %}<a class="btn btn-secondary btn-small" href="{{ url_for('schedule', day=next_day) }}">השבוע הבא</a>{% endif %}
+            </div>
+        </nav>
+
+        <h2>יום {{ day_name }}, {{ date_text }}</h2>
+        <p>נרשמת ל-<strong>{{ regular_count }} מתוך {{ regular_limit }}</strong> אימונים רגילים בשבוע הזה.</p>
+        {% if regular_count >= regular_limit %}
+        <p class="warning">הגעת למכסה של {{ regular_limit }} אימונים רגילים בשבוע הזה, ולכן שאר האימונים הרגילים מופיעים באפור. אפשר עדיין להירשם לאימונים מיוחדים.</p>
+        {% endif %}
+
+        <ul class="workouts">
+            {% for w in workouts %}
+            {% set quota_full = not w.is_special and not w.my_status and regular_count >= regular_limit %}
+            {% set closed = w.my_status == 'cancelled' or (w.free_places <= 0 and w.my_status != 'active') %}
+            <li class="workout{% if quota_full or closed %} workout-off{% endif %}">
+                <strong class="workout-time num">{{ w.time_text }}</strong>
+                <div class="workout-info">
+                    <strong>{% if w.is_special %}{{ w.special_type_name }}{% else %}אימון רגיל{% endif %}</strong>
+                    {% if w.is_special %}<span class="tag">מיוחד, קושי {{ w.difficulty }}/5</span>{% endif %}
+                    <span>עד {{ w.end_text }}, עם {{ w.trainer_first_name }} {{ w.trainer_last_name }}</span>
+                    <span>{{ w.free_places }} מקומות פנויים מתוך {{ w.capacity }}{% if w.is_special and not w.my_status and w.free_places > 0 %}, {% if w.is_free %}ללא תשלום{% else %}{{ w.registration_price|money }}{% endif %}{% endif %}</span>
+                </div>
+                {% if w.my_status == 'active' %}
+                <form method="post" action="{{ url_for('cancel_workout') }}">
+                    {{ key_fields(w) }}
+                    <strong class="mine">✓ נרשמת</strong>
+                    <button class="btn-danger btn-small">ביטול</button>
+                </form>
+                {% elif w.my_status == 'cancelled' %}
+                <span class="workout-note">ההרשמה בוטלה</span>
+                {% elif w.free_places <= 0 %}
+                <span class="workout-note">מלא</span>
+                {% else %}
+                <form method="post" action="{{ url_for('register_workout') }}">
+                    {{ key_fields(w) }}
+                    {% if quota_full %}
+                    <button class="btn-quiet btn-small">המכסה מלאה</button>
+                    {% else %}
+                    <button class="btn-small">הרשמה</button>
+                    {% endif %}
+                </form>
+                {% endif %}
+            </li>
+            {% else %}
+            <li class="workout">אין אימונים פתוחים להרשמה ביום הזה. אפשר לבחור יום אחר למעלה.</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+{% endblock %}

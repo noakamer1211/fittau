@@ -2,10 +2,8 @@
 {% block title %}המנוי שלי - FITTAU{% endblock %}
 {% block content %}
     <h1>המנוי שלי</h1>
-    {# הודעה אחרי פעולה: ירוק להצלחה, אדום לשגיאה #}
     {% if message %}<p class="success">{{ message }}</p>{% endif %}
     {% if error %}<p class="error">{{ error }}</p>{% endif %}
-
     {# --- סטטוס המנוי היום --- #}
     <div class="card wide">
         <h2>סטטוס</h2>
@@ -15,7 +13,7 @@
             <p class="success">המנוי בתוקף: {{ status.current.plan_name }},
                מ-{{ status.current.start.strftime('%d.%m.%Y') }} עד {{ status.current.end.strftime('%d.%m.%Y') }}.</p>
         {% elif status.current %}
-            <p class="warning">יש לך מנוי לתקופה הנוכחית, אבל הוא לא בתוקף עד שתחתום/י על הצהרת בריאות.</p>
+            <p class="warning">יש לך מנוי לתקופה הנוכחית, אבל הוא לא בתוקף עד לחתימה על הצהרת בריאות.</p>
         {% else %}
             <p class="warning">אין לך היום מנוי בתוקף.</p>
         {% endif %}
@@ -35,7 +33,7 @@
             <form method="post" action="{{ url_for('sign_health_declaration') }}">
                 <label class="checkbox">
                     <input type="checkbox" required>
-                    אני מצהיר/ה שמצב בריאותי מאפשר לי להתאמן.
+                    מצב בריאותי מאפשר לי להתאמן.
                 </label>
                 <button>חתימה</button>
             </form>
@@ -46,18 +44,18 @@
     {% if status.is_approved %}
     <div class="card wide">
         <h2>רכישת מנוי</h2>
-        <table>
+        <table class="stack">
             <tr><th>מסלול</th><th>מחיר</th><th>יתחיל ב-</th><th>יסתיים ב-</th><th></th></tr>
             {% for plan in plans %}
             <tr>
                 <td>{{ plan.plan_name }}</td>
-                <td>{{ plan.price }} ₪</td>
-                <td>{{ plan.start.strftime('%d.%m.%Y') }}</td>
-                <td>{{ plan.end.strftime('%d.%m.%Y') }}</td>
+                <td data-label='מחיר'>{{ plan.price|money }}</td>
+                <td data-label='יתחיל ב-'>{{ plan.start.strftime('%d.%m.%Y') }}</td>
+                <td data-label='יסתיים ב-'>{{ plan.end.strftime('%d.%m.%Y') }}</td>
                 <td>
                     <form method="post" action="{{ url_for('buy_subscription') }}">
                         <input type="hidden" name="plan_name" value="{{ plan.plan_name }}">
-                        <button>רכישה</button>
+                        <button class="btn-small">לתשלום</button>
                     </form>
                 </td>
             </tr>
@@ -69,14 +67,14 @@
     {# --- היסטוריית רכישות --- #}
     <div class="card wide">
         <h2>הרכישות שלי</h2>
-        <table>
+        <table class="stack">
             <tr><th>תאריך רכישה</th><th>מסלול</th><th>שולם</th><th>תוקף</th></tr>
             {% for period in status.periods|reverse %}
             <tr>
                 <td>{{ period.purchase_date.strftime('%d.%m.%Y') }}</td>
-                <td>{{ period.plan_name }}</td>
-                <td>{{ period.amount_paid }} ₪</td>
-                <td>{{ period.start.strftime('%d.%m.%Y') }} עד {{ period.end.strftime('%d.%m.%Y') }}</td>
+                <td data-label='מסלול'>{{ period.plan_name }}</td>
+                <td data-label='שולם'>{{ period.amount_paid|money }}</td>
+                <td data-label='תוקף'>{{ period.start.strftime('%d.%m.%Y') }} עד {{ period.end.strftime('%d.%m.%Y') }}</td>
             </tr>
             {% else %}
             <tr><td colspan="4">עוד לא רכשת מנוי.</td></tr>

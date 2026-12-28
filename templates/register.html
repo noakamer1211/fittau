@@ -6,9 +6,10 @@
         {% if error %}<p class="error">{{ error }}</p>{% endif %}
         {# value=... ממלא מחדש את מה שהמשתמש הקליד, כדי שלא יצטרך להקליד שוב אחרי שגיאה #}
         <form method="post">
+            <p class="muted">כל השדות חובה, חוץ מהצהרת הבריאות.</p>
             <h2>פרטים אישיים</h2>
             <label>תעודת זהות (9 ספרות)
-                <input type="text" name="trainee_id" value="{{ form.trainee_id or '' }}" maxlength="9" required>
+                <input type="text" name="trainee_id" inputmode="numeric" pattern="[0-9]{9}" title="9 ספרות" value="{{ form.trainee_id or '' }}" maxlength="9" required>
             </label>
             <label>שם פרטי
                 <input type="text" name="first_name" value="{{ form.first_name or '' }}" maxlength="30" required>
@@ -16,11 +17,11 @@
             <label>שם משפחה
                 <input type="text" name="last_name" value="{{ form.last_name or '' }}" maxlength="30" required>
             </label>
-            <label>טלפון
-                <input type="tel" name="phone" value="{{ form.phone or '' }}" maxlength="15" required>
+            <label>טלפון (למשל 050-1234567)
+                <input type="tel" name="phone" value="{{ form.phone or '' }}" maxlength="11" pattern="0[0-9]{1,2}-?[0-9]{7}" title="מספר שמתחיל ב-0, למשל 050-1234567" required>
             </label>
             <label>תאריך לידה
-                <input type="date" name="birth_date" value="{{ form.birth_date or '' }}" required>
+                <input type="date" name="birth_date" max="{{ max_birth_date }}" value="{{ form.birth_date or '' }}" required>
             </label>
 
             <h2>כתובת</h2>
@@ -45,7 +46,7 @@
             <h2>הצהרת בריאות</h2>
             <label class="checkbox">
                 <input type="checkbox" name="health_declaration" {% if health_signed %}checked{% endif %}>
-                אני מצהיר/ה שמצב בריאותי מאפשר לי להתאמן. (אפשר לחתום גם מאוחר יותר)
+                מצב בריאותי מאפשר לי להתאמן. (אפשר לחתום גם מאוחר יותר)
             </label>
 
             <button>הרשמה</button>
